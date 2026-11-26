@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
@@ -103,12 +104,27 @@ ChatExport exportOf([BackupTables? tables]) => buildChatExport(
 Map<String, dynamic> chatsJson(ChatExport e) =>
     jsonDecode(e.json.text) as Map<String, dynamic>;
 
+DioException dioError(DioExceptionType type, [int? status]) {
+  final options = RequestOptions(path: '/users/me/export');
+  return DioException(
+    requestOptions: options,
+    type: type,
+    response: status == null
+        ? null
+        : Response(
+            requestOptions: options,
+            statusCode: status,
+            data: {'success': false, 'error': 'Too many exports.'},
+          ),
+  );
+}
+
 class FakeAccountApi implements AccountExportApi {
-  bool failing = false;
+  Object? failure;
 
   @override
   Future<Map<String, dynamic>> load() async {
-    if (failing) throw StateError('offline');
+    if (failure case final e?) throw e;
     return {
       'app': 'elephant',
       'account': {'id': me, 'username': 'me.0000'},
@@ -206,6 +222,29 @@ void main() {
       expect(html, isNot(contains('elephant:v1')));
     });
 
+    test('escapes chat titles and names too', () {
+      final tables = sample()
+        ..['inbox'] = [
+          {'id': bob, 'title': '<i>Bob</i>', 'is_group': 0, 'timestamp': at(3)},
+          {
+            'id': trek,
+            'title': 'Trek & co',
+            'is_group': 1,
+            'timestamp': at(10),
+          },
+        ]
+        ..['group_members'] = [
+          {'group_id': trek, 'user_id': maya, 'display_name': '<img src=x>'},
+        ];
+      final html = exportOf(tables).html.text;
+      expect(html, contains('<h2>&lt;i&gt;Bob&lt;/i&gt;</h2>'));
+      expect(html, contains('&lt;i&gt;Bob&lt;/i&gt;</a>'));
+      expect(html, contains('<h2>Trek &amp; co</h2>'));
+      expect(html, contains('<div class="who">&lt;img src=x&gt;</div>'));
+      expect(html, isNot(contains('<i>Bob')));
+      expect(html, isNot(contains('<img')));
+    });
+
     test('loads nothing from elsewhere', () {
       final html = exportOf().html.text;
       expect(html, isNot(contains('http')));
@@ -282,11 +321,66 @@ void main() {
       tester,
     ) async {
       await show(tester);
-      api.failing = true;
+      api.failure = dioError(DioExceptionType.connectionError);
       await tapExport(tester);
 
       expect(sharer.shared.single, hasLength(2));
-      expect(find.textContaining('Couldn\'t get your account data'), findsOne);
+      expect(find.textContaining('not your account data'), findsOne);
+      expect(find.textContaining('when you\'re online'), findsOne);
+    });
+
+    testWidgets('says to wait a minute when the server limits exports', (
+      tester,
+    ) async {
+      await show(tester);
+      api.failure = dioError(DioExceptionType.badResponse, 429);
+      await tapExport(tester);
+
+      expect(sharer.shared.single, hasLength(2));
+      expect(find.textContaining('Try again in a minute'), findsOne);
+      expect(find.textContaining('online'), findsNothing);
+    });
+  });
+
+  group('when the account data can\'t be fetched', () {
+    test('a limit, a slow server and no connection each say so', () {
+      expect(
+        accountExportProblem(dioError(DioExceptionType.badResponse, 429)),
+        contains('Try again in a minute'),
+      );
+      for (final type in [
+        DioExceptionType.connectionTimeout,
+        DioExceptionType.receiveTimeout,
+      ]) {
+        expect(accountExportProblem(dioError(type)), contains('took too long'));
+      }
+      expect(
+        accountExportProblem(dioError(DioExceptionType.connectionError)),
+        contains('Can\'t reach the server'),
+      );
+    });
+
+    test('an older server without the export says so', () {
+      final options = RequestOptions(path: '/users/me/export');
+      final error = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: options,
+          statusCode: 404,
+          data: '404 page not found',
+        ),
+      );
+      expect(accountExportProblem(error), contains('can\'t export'));
+    });
+
+    test('anything else still says the chats were exported', () {
+      final text = accountExportProblem(StateError('boom'));
+      expect(
+        text,
+        startsWith('Exported your chats, but not your account data.'),
+      );
+      expect(text, isNot(contains('online')));
     });
   });
 }

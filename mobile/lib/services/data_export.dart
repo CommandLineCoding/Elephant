@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -50,6 +51,33 @@ class ServerAccountExportApi implements AccountExportApi {
   @override
   Future<Map<String, dynamic>> load() async =>
       ApiService.dataMap((await ApiService().getAccountExport()).data);
+}
+
+/// What to tell the person when the account data couldn't be fetched, so
+/// they know whether to wait a minute, wait for a connection or give up.
+String accountExportProblem(Object error) {
+  const lead = 'Exported your chats, but not your account data.';
+  if (error is DioException) {
+    final status = error.response?.statusCode;
+    if (status == 429) {
+      return '$lead The server allows a few exports at a time. Try again in a '
+          'minute.';
+    }
+    if ((status == 404 || status == 405) && error.response?.data is! Map) {
+      return "$lead This server can't export account data yet.";
+    }
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.sendTimeout:
+        return '$lead The server took too long to answer. Try again later.';
+      case DioExceptionType.connectionError:
+        return "$lead Can't reach the server. Try again when you're online.";
+      default:
+        break;
+    }
+  }
+  return '$lead Something went wrong on the server. Try again later.';
 }
 
 /// One file of an export.

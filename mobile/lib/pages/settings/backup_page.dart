@@ -173,7 +173,7 @@ class _BackupPageState extends State<BackupPage> {
       );
       final files = [chats.html, chats.json];
       // The chats are worth having even when the server can't be reached.
-      var withAccount = true;
+      String? problem;
       try {
         final account = await widget.accountApi.load();
         files.add(
@@ -185,16 +185,11 @@ class _BackupPageState extends State<BackupPage> {
         );
       } catch (e) {
         debugPrint("Account export failed: $e");
-        withAccount = false;
+        problem = accountExportProblem(e);
       }
       await widget.sharer.share(files);
-      if (mounted && !withAccount) {
-        showSnack(
-          context,
-          'Exported your chats. Couldn\'t get your account data from the '
-          'server; try again when you\'re online.',
-          isError: true,
-        );
+      if (mounted && problem != null) {
+        showSnack(context, problem, isError: true);
       }
     } catch (e) {
       debugPrint("Export failed: $e");
