@@ -290,6 +290,10 @@ class ApiService {
   Future<Response> deleteChatPrivacy(String userId) =>
       _dio.delete("/users/me/chat-privacy/$userId");
 
+  // --- Export your data ---
+
+  Future<Response> getAccountExport() => _dio.get("/users/me/export");
+
   // --- Signed-in devices ---
 
   Future<Response> getSessions() => _dio.get("/users/me/sessions");
