@@ -162,6 +162,11 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _export() async {
     final user = context.read<AuthState>().currentUser;
     if (user == null) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _ExportDialog(),
+    );
+    if (go != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -280,6 +285,33 @@ class _BackupPageState extends State<BackupPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Says once more that the files can be read by anyone, before they are made.
+class _ExportDialog extends StatelessWidget {
+  const _ExportDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Export your chats unencrypted?'),
+      content: Text(
+        'The files have your messages as plain text. Anyone who gets them, '
+        'or any app you share them with, can read them.',
+        style: context.text.bodyMedium,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Export'),
+        ),
+      ],
     );
   }
 }

@@ -286,15 +286,36 @@ void main() {
       );
     }
 
-    Future<void> tapExport(WidgetTester tester) async {
+    Future<void> tapExport(WidgetTester tester, {bool confirm = true}) async {
       await tester.scrollUntilVisible(find.text('Export my data'), 100);
       await tester.tap(find.text('Export my data'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(confirm ? 'Export' : 'Cancel'));
       await tester.pumpAndSettle();
     }
 
     testWidgets('says the files are not encrypted', (tester) async {
       await show(tester);
       expect(find.textContaining('They are not encrypted'), findsOne);
+    });
+
+    testWidgets('asks before making files anyone can read', (tester) async {
+      await show(tester);
+      await tester.scrollUntilVisible(find.text('Export my data'), 100);
+      await tester.tap(find.text('Export my data'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOne);
+      expect(find.textContaining('Anyone who gets them'), findsOne);
+      expect(sharer.shared, isEmpty);
+    });
+
+    testWidgets('exports nothing when cancelled', (tester) async {
+      await show(tester);
+      await tapExport(tester, confirm: false);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sharer.shared, isEmpty);
     });
 
     testWidgets('shares the chats and the account data', (tester) async {
