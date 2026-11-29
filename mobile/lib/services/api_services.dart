@@ -280,6 +280,16 @@ class ApiService {
   Future<Response> updateSettings(Map<String, dynamic> change) =>
       _dio.patch("/users/me/settings", data: change);
 
+  // --- Per-person privacy ---
+
+  Future<Response> getChatPrivacy() => _dio.get("/users/me/chat-privacy");
+
+  Future<Response> putChatPrivacy(String userId, Map<String, dynamic> body) =>
+      _dio.put("/users/me/chat-privacy/$userId", data: body);
+
+  Future<Response> deleteChatPrivacy(String userId) =>
+      _dio.delete("/users/me/chat-privacy/$userId");
+
   // --- Signed-in devices ---
 
   Future<Response> getSessions() => _dio.get("/users/me/sessions");

@@ -16,6 +16,8 @@ import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/pages/chat/forward_page.dart';
 import 'package:mobile/widgets/admins_only_banner.dart';
 import 'package:mobile/widgets/message_request_bar.dart';
+import 'package:mobile/widgets/chat_privacy_sheet.dart';
+import 'package:mobile/services/chat_privacy.dart';
 import 'package:mobile/widgets/timer_note_row.dart';
 import 'package:mobile/widgets/mention_widgets.dart';
 import 'package:mobile/core/chat_wallpaper.dart';
@@ -1387,6 +1389,28 @@ class _ChatPageState extends State<ChatPage> {
                             true),
                 onTitleTap: _openDetails,
                 actions: [
+                  if (!widget.isGroup && !_isBlocked)
+                    ListenableBuilder(
+                      listenable: ChatPrivacy.instance,
+                      builder: (context, _) {
+                        final set =
+                            ChatPrivacy.instance.of(widget.chatUserId) != null;
+                        return IconButton(
+                          tooltip: 'What $_title sees of you',
+                          color: set ? context.colors.primary : null,
+                          icon: Icon(
+                            set
+                                ? Icons.visibility_rounded
+                                : Icons.visibility_outlined,
+                          ),
+                          onPressed: () => showChatPrivacySheet(
+                            context,
+                            userId: widget.chatUserId,
+                            name: _title,
+                          ),
+                        );
+                      },
+                    ),
                   if (!widget.isGroup && !_isBlocked)
                     IconButton(
                       tooltip: 'Voice call',

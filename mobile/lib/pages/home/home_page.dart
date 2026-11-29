@@ -22,6 +22,7 @@ import 'package:mobile/pages/settings/backup_page.dart';
 import 'package:mobile/pages/settings/chat_folders.dart';
 import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/services/broadcast_lists.dart';
+import 'package:mobile/services/chat_privacy.dart';
 import 'package:mobile/services/statuses.dart';
 import 'package:mobile/widgets/status_strip.dart';
 import 'package:mobile/services/chat_folders.dart';
@@ -257,6 +258,7 @@ class _ChatsTabState extends State<_ChatsTab> {
     ChatFolders.instance.load();
     BroadcastLists.instance.load();
     _refreshStatuses();
+    ChatPrivacy.instance.load();
   }
 
   Future<void> _refreshStatuses() {
