@@ -24,6 +24,9 @@ func init() {
 	requestOpen = func(context.Context, string, string) (bool, error) { return false, nil }
 	requestPending = func(context.Context, string, string) (bool, error) { return false, nil }
 	requestAccept = func(context.Context, string, string) (bool, error) { return false, nil }
+	// And nobody has set anything for one person in particular.
+	chatPrivacyLoader = func(context.Context, string, string) (*repository.ChatPrivacy, error) { return nil, nil }
+	chatPrivacyForOwner = func(context.Context, string) (map[string]repository.ChatPrivacy, error) { return nil, nil }
 }
 
 func setBlockLookup(f func(context.Context, string, string) bool) {

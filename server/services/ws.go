@@ -209,12 +209,17 @@ func (h *WSHub) broadcastStatus(userID string, online bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Someone who hides their status isn't announced, and neither is a person
-	// whose settings can't be loaded.
-	if settings, err := h.settingsOf(ctx, userID); err != nil {
+	// Someone who hides their status (from everyone, or from a contact in
+	// particular) isn't announced to them, and nothing is sent if the settings
+	// can't be loaded.
+	settings, err := h.settingsOf(ctx, userID)
+	if err != nil {
 		log.Printf("Presence update skipped, couldn't load settings: %v", err)
 		return
-	} else if settings.OnlineStatus == repository.AudienceNobody {
+	}
+	overrides, err := chatPrivacyForOwner(ctx, userID)
+	if err != nil {
+		log.Printf("Presence update skipped, couldn't load the chat settings: %v", err)
 		return
 	}
 
@@ -223,6 +228,17 @@ func (h *WSHub) broadcastStatus(userID string, online bool) {
 		log.Printf("Presence update skipped, couldn't load contacts: %v", err)
 		return
 	}
+	shown := make([]string, 0, len(contacts))
+	for _, id := range contacts {
+		effective := settings.OnlineStatus
+		if o, ok := overrides[strings.ToLower(id)]; ok && o.OnlineStatus != nil {
+			effective = *o.OnlineStatus
+		}
+		if effective != repository.AudienceNobody {
+			shown = append(shown, id)
+		}
+	}
+	contacts = shown
 
 	msg := map[string]interface{}{
 		"type":    "user_status",
@@ -284,7 +300,13 @@ func (h *WSHub) statusVisible(viewer *WSClient, target string) bool {
 		log.Printf("Status request refused, couldn't load settings: %v", err)
 		return false
 	}
-	switch settings.OnlineStatus {
+	// What target lets this viewer see: their setting for this person, if any.
+	online, err := onlineFor(ctx, target, viewer.UserID, settings.OnlineStatus)
+	if err != nil {
+		log.Printf("Status request refused, couldn't load the chat's setting: %v", err)
+		return false
+	}
+	switch online {
 	case repository.AudienceNobody:
 		return false
 	case repository.AudienceEveryone:
@@ -476,7 +498,8 @@ func (c *WSClient) ReadPump() {
 				}
 				Hub.sendToUsers(members, c.UserID, outboundBytes)
 			} else if !blockedBy(context.Background(), incoming.ReceiverID, c.UserID) &&
-				!pendingRequestFrom(context.Background(), c.UserID, incoming.ReceiverID) {
+				!pendingRequestFrom(context.Background(), c.UserID, incoming.ReceiverID) &&
+				typingFor(context.Background(), c.UserID, incoming.ReceiverID) {
 				// Not while the typist has a request of theirs to answer: it
 				// would show the sender they are around.
 				Hub.sendToUser(incoming.ReceiverID, outboundBytes)
@@ -517,7 +540,7 @@ func (c *WSClient) ReadPump() {
 					}
 				}(c.UserID, incoming.ReceiverID)
 
-				if shareRead {
+				if serr == nil && readReceiptsFor(context.Background(), c.UserID, incoming.ReceiverID, settings.ReadReceipts) {
 					Hub.sendToUser(incoming.ReceiverID, outboundBytes)
 				}
 			}

@@ -87,6 +87,9 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | DELETE | [/api/status/{id}](#delete-a-status) | Yes | Remove your status early |
 | POST | [/api/status/{id}/view](#mark-a-status-seen) | Yes | Say you saw a status |
 | PATCH | [/api/users/me/settings](#12-privacy-settings) | Yes | Change your privacy settings |
+| GET | [/api/users/me/chat-privacy](#per-person-privacy) | Yes | The people you have a different setting for |
+| PUT | [/api/users/me/chat-privacy/{userId}](#per-person-privacy) | Yes | Set what one person may see of you (null follows the global setting) |
+| DELETE | [/api/users/me/chat-privacy/{userId}](#per-person-privacy) | Yes | Go back to the global settings for that person |
 | GET | [/api/users/me/export](#13-export-your-data) | Yes | Everything the server keeps about you, as one JSON document (rate limited) |
 | GET | [/api/users/me/export/messages](#more-pages-of-messages) | Yes | The next pages of messages for the export (rate limited) |
 | GET | [/api/users/me/2fa](#6-two-step-sign-in) | Yes | Whether two-step sign-in is on |
@@ -1093,6 +1096,22 @@ The reply has `Cache-Control: no-store`. The messages are as in the export, in t
 `400 Bad Request` for a `limit` or `include` the export would refuse, or an `after` that isn't a cursor from a page. `500` as in the export.
 
 ---
+
+### Per-person privacy
+
+The [privacy settings](#12-privacy-settings) apply to everyone. A per-person setting changes what **one** person may see of you, and wins over the global setting for them. It covers three things:
+
+| Field | Values | Applies to |
+|---|---|---|
+| `online_status` | `everyone`, `contacts`, `nobody` | Whether that person is told you are online (`user_status` events and `request_status` answers) |
+| `read_receipts` | `true`, `false` | Whether your read receipts reach that person, in live events and in the message history and chat list |
+| `typing` | `true`, `false` | Whether your typing indicator reaches that person in a direct chat (on by default) |
+
+- **List:** `GET /api/users/me/chat-privacy` returns `[{ "user_id", "online_status", "read_receipts", "typing" }]`, one entry per person with a setting. A `null` field follows the global setting.
+- **Set:** `PUT /api/users/me/chat-privacy/{userId}` with a body of the three fields. Each one that is `null` or left out follows the global setting. When all three are `null` the setting is removed, the same as `DELETE`. The reply is the saved setting, or `null` if none is left. `400` for an invalid ID, your own ID, or an unknown `online_status`.
+- **Remove:** `DELETE /api/users/me/chat-privacy/{userId}`.
+
+If the server can't load a per-person setting, it fails closed: a read receipt or typing indicator is not sent, and a status is not shown, rather than revealing more than the setting allows. Group chats are not affected by `read_receipts` or `typing` settings; they follow the global settings.
 
 ## Reports Endpoints
 

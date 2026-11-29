@@ -167,7 +167,7 @@ func (r *StatusRepository) ListOwn(ctx context.Context, authorID string) ([]OwnS
 		LEFT JOIN user_settings us ON us.user_id = c.recipient_id
 		WHERE s.author_id = $1::uuid AND s.expires_at > NOW()
 		  AND c.viewed_at IS NOT NULL
-		  AND COALESCE(us.read_receipts, TRUE)
+		  AND COALESCE((SELECT cp.read_receipts FROM chat_privacy cp WHERE cp.owner_id = c.recipient_id AND cp.peer_id = s.author_id), us.read_receipts, TRUE)
 		ORDER BY c.viewed_at`, authorID)
 	if err != nil {
 		return nil, err
