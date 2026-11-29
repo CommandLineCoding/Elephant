@@ -10,6 +10,7 @@ import 'package:mobile/pages/settings/accounts.dart';
 import 'package:mobile/pages/settings/appearance.dart';
 import 'package:mobile/pages/settings/help_about.dart';
 import 'package:mobile/pages/settings/notifications.dart';
+import 'package:mobile/pages/settings/privacy_dashboard.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/themes/theme_provider.dart';
@@ -199,6 +200,20 @@ class _SettingsPageState extends State<SettingsPage> {
             : palette.name,
         keywords: const ['theme', 'dark', 'light', 'colour', 'color', 'font'],
         onTap: () => _push(context, const AppearanceSettings()),
+      ),
+      _Entry(
+        group: 'Privacy and safety',
+        icon: Icons.visibility_outlined,
+        title: 'Privacy dashboard',
+        subtitle: 'Who can see what, presets and the checkup',
+        keywords: const [
+          'checkup',
+          'presets',
+          'strict',
+          'standard',
+          'who can see',
+        ],
+        onTap: () => _push(context, const PrivacyDashboardPage()),
       ),
       _Entry(
         group: 'Privacy and safety',
