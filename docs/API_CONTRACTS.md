@@ -130,6 +130,7 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | GET | [/api/invites/{code}](#14-using-an-invite-link) | Yes | What an invite link is for: the group's name and size |
 | POST | [/api/invites/{code}/join](#14-using-an-invite-link) | Yes | Join with an invite link, or ask to |
 | POST | [/api/e2ee/keys](#1-upload-prekey-bundle) | Yes | Upload identity key, signed prekey and one-time prekeys |
+| PUT | [/api/e2ee/features](#set-what-a-device-supports) | Yes | Say what this device supports, such as `group_e2ee` |
 | GET | [/api/e2ee/bundle/{userId}?device_id=](#2-fetch-prekey-bundle) | Yes | Fetch a user's prekey bundle (consumes one one-time prekey) |
 | POST | [/api/e2ee/verify](#3-set-contact-verification) | Yes | Mark a contact's identity key as verified or unverified |
 | GET | [/api/e2ee/verify/{userId}](#4-get-contact-verification) | Yes | Get your verification status for a contact |
@@ -1337,6 +1338,22 @@ Every event targets **either** a user (`receiver_id`) **or** a group (`group_id`
 
 Direct `chat`, `typing` and `read_receipt` events, and `message_edited`, from someone the receiver has [blocked](#7-block-a-user) are dropped silently. Group events are not affected.
 
+### Group messages must be encrypted (when required)
+
+With `GROUP_E2EE_REQUIRED=true` the server refuses a group `chat` frame whose `content` envelope is not `{"type": 4, ...}` (an end-to-end encrypted sender-key message, see [`docs/GROUP_E2EE.md`](GROUP_E2EE.md)). The frame is not stored or delivered, and the sender gets:
+
+```json
+{
+  "type": "error",
+  "error_code": "update_required",
+  "error": "Update Elephant to keep chatting in groups",
+  "group_id": "<group_id>",
+  "message_id": "<message_id>"
+}
+```
+
+In an admins-only group a member's frame is still dropped unless it is a valid plaintext action, or it is a `silent` frame with a type-`4` envelope: the server can't read an encrypted action, so apps drop a non-admin's silent frame that isn't a valid action.
+
 ### Message content format (E2EE)
 
 The server stores and relays `content` as an opaque string. The Elephant app sends a JSON-encoded envelope:
@@ -1598,6 +1615,16 @@ Sent to the live members of a group when an admin changes its name, description 
 {
   "type": "group_updated",
   "group_id": "dddddddd-dddd-dddd-dddd-dddddddddddd"
+}
+```
+
+It is also sent when **who is in the group** changes: someone is added, removed, leaves, joins by an invite link or has a join request approved. Then it carries `"members_changed": true`, and apps load the member list and rotate or share their group keys ([`docs/GROUP_E2EE.md`](GROUP_E2EE.md)). A request that is only made (not yet approved) is sent without the flag.
+
+```json
+{
+  "type": "group_updated",
+  "group_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+  "members_changed": true
 }
 ```
 
@@ -2196,6 +2223,8 @@ Returns group messages, newest first.
 | `before` | now | RFC3339 timestamp. Returns messages created strictly before it |
 | `limit` | `50` | Values outside 1–100 fall back to 50 |
 
+When the server requires end-to-end encrypted groups (`GROUP_E2EE_REQUIRED`), you get only messages from when you joined the group: you couldn't read earlier ones. A reply to an encrypted message has `reply_to_message_id` but no `quoted_message`, because the server can't read the original; the app shows the quote from its own copy.
+
 #### `200 OK`
 
 ```json
@@ -2243,18 +2272,22 @@ Members are listed admins first, then by join date.
       "username": "<username>",
       "display_name": "<Full Name>",
       "role": "admin",
-      "joined_at": "<Timestamp>"
+      "joined_at": "<Timestamp>",
+      "group_e2ee": true
     },
     {
       "user_id": "<user_id>",
       "username": "<username>",
       "display_name": "<Full Name>",
       "role": "member",
-      "joined_at": "<Timestamp>"
+      "joined_at": "<Timestamp>",
+      "group_e2ee": false
     }
   ]
 }
 ```
+
+`group_e2ee` is `true` when **every** device of that member has said it supports end-to-end encrypted group messages (see [`PUT /api/e2ee/features`](#set-what-a-device-supports)). A member with no device, or a device that hasn't said so, is `false`.
 
 `role` is either `admin` or `member`.
 
@@ -2352,6 +2385,10 @@ Adding a user who is already a member is a no-op that still returns `200`.
 #### `400 Bad Request`
 
 `"Missing user target value"`.
+
+#### `409 Conflict`
+
+Only when the server requires end-to-end encrypted groups (`GROUP_E2EE_REQUIRED`) and that person's app doesn't support it yet: `error_code` is `"update_required"` and `error` is `"This person needs to update Elephant before they can join a group"`. Joining by [invite link](#14-using-an-invite-link) and approving a join request give the same `409` for the person joining.
 
 #### `403 Forbidden`
 
@@ -2536,11 +2573,16 @@ If the identity key differs from the one previously stored for this device, ever
   "one_time_prekeys": [
     { "id": 1, "content": "<base64>" },
     { "id": 2, "content": "<base64>" }
-  ]
+  ],
+  "features": ["group_e2ee"]
 }
 ```
 
-`device_id` defaults to `main`. `identity_key`, `signed_prekey` and `signature` are required.
+`device_id` defaults to `main`. `identity_key`, `signed_prekey` and `signature` are required. `features` is what this device supports; it **replaces** the device's list, so leaving it out records that the device supports nothing. Only `group_e2ee` is known; other values are dropped.
+
+#### Set what a device supports
+
+`PUT /api/e2ee/features` with `{ "device_id": "main", "features": ["group_e2ee"] }` records what a device supports without uploading keys. The app sends it on every start, so a device that updated counts from then on. It replies `200` with the features kept (unknown and repeated ones are dropped), or `404` if the device hasn't uploaded its keys yet.
 
 #### `200 OK`
 

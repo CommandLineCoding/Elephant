@@ -11,6 +11,14 @@ type UploadKeysReq struct {
 	SignedPrekey   string          `json:"signed_prekey"`
 	Signature      string          `json:"signature"`
 	OneTimePrekeys []OneTimeKeyReq `json:"one_time_prekeys"`
+	// Features is what this device supports, such as "group_e2ee".
+	Features []string `json:"features"`
+}
+
+// FeaturesReq is a device saying what it supports, without uploading keys.
+type FeaturesReq struct {
+	DeviceID string   `json:"device_id"`
+	Features []string `json:"features"`
 }
 
 type PrekeyBundle struct {

@@ -83,12 +83,17 @@ func HandleAddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refuseUnsupportedMember(w, r, req.UserID) {
+		return
+	}
+
 	repo := repository.NewGroupRepository()
 	if err := repo.AddMember(r.Context(), groupID, req.UserID); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to add member to channel"})
 		return
 	}
+	go services.Hub.GroupMembersChanged(groupID)
 
 	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: "User attached to channel context cleanly"})
 }
@@ -110,6 +115,7 @@ func HandleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to drop target user from channel"})
 		return
 	}
+	go services.Hub.GroupMembersChanged(groupID)
 
 	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: "Member detached from group context cleanly"})
 }
@@ -171,6 +177,7 @@ func HandleLeaveGroup(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to leave the group"})
 		return
 	}
+	go services.Hub.GroupMembersChanged(groupID)
 
 	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: "You have left the group"})
 }

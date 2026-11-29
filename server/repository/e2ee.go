@@ -27,12 +27,12 @@ func (r *E2EERepository) SaveDeviceKeys(ctx context.Context, uid string, req mod
 	_ = tx.QueryRow(ctx, checkQuery, uid, req.DeviceID).Scan(&existingKey)
 
 	deviceQuery := `
-		INSERT INTO user_devices (user_id, device_id, identity_key, signed_prekey, signed_prekey_signature, updated_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, NOW())
+		INSERT INTO user_devices (user_id, device_id, identity_key, signed_prekey, signed_prekey_signature, features, updated_at)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6::text[], NOW())
 		ON CONFLICT (user_id, device_id) 
-		DO UPDATE SET identity_key = $3, signed_prekey = $4, signed_prekey_signature = $5, updated_at = NOW();
+		DO UPDATE SET identity_key = $3, signed_prekey = $4, signed_prekey_signature = $5, features = $6::text[], updated_at = NOW();
 	`
-	_, err = tx.Exec(ctx, deviceQuery, uid, req.DeviceID, req.IdentityKey, req.SignedPrekey, req.Signature)
+	_, err = tx.Exec(ctx, deviceQuery, uid, req.DeviceID, req.IdentityKey, req.SignedPrekey, req.Signature, CleanFeatures(req.Features))
 	if err != nil {
 		return err
 	}
@@ -182,4 +182,68 @@ func (r *E2EERepository) ResetUserKeys(ctx context.Context, uid string) error {
 	}
 
 	return tx.Commit(ctx)
+}
+
+// FeatureGroupE2EE is what a device says when its app can send and read
+// end-to-end encrypted group messages.
+const FeatureGroupE2EE = "group_e2ee"
+
+var knownFeatures = map[string]bool{FeatureGroupE2EE: true}
+
+// CleanFeatures keeps the features the server knows, once each, so a device
+// can't fill the table with junk.
+func CleanFeatures(in []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, f := range in {
+		if knownFeatures[f] && !seen[f] {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// SetFeatures records what one of uid's devices supports. It reports whether
+// the device exists: a device that has never uploaded keys has no row.
+func (r *E2EERepository) SetFeatures(ctx context.Context, uid, deviceID string, features []string) (bool, error) {
+	tag, err := config.DB.Exec(ctx, `
+		UPDATE user_devices SET features = $3::text[], updated_at = NOW()
+		WHERE user_id = $1::uuid AND device_id = $2;
+	`, uid, deviceID, CleanFeatures(features))
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
+// SupportsGroupE2EE says, for each of userIDs, whether every one of their
+// devices supports group encryption. Someone with no device, or one that
+// hasn't said so, doesn't.
+func (r *E2EERepository) SupportsGroupE2EE(ctx context.Context, userIDs []string) (map[string]bool, error) {
+	out := make(map[string]bool, len(userIDs))
+	for _, id := range userIDs {
+		out[id] = false
+	}
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := config.DB.Query(ctx, `
+		SELECT user_id::text, bool_and($2 = ANY(features))
+		FROM user_devices WHERE user_id = ANY($1::uuid[])
+		GROUP BY user_id;
+	`, userIDs, FeatureGroupE2EE)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var ok bool
+		if err := rows.Scan(&id, &ok); err != nil {
+			return nil, err
+		}
+		out[id] = ok
+	}
+	return out, rows.Err()
 }
