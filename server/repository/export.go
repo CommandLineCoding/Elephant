@@ -233,7 +233,7 @@ func exportMessages(ctx context.Context, db querier, userID string, q models.Exp
 	rows, err := db.Query(ctx, `
 		SELECT m.id::text, m.sender_id::text, m.receiver_id::text, m.group_id::text, m.content, m.created_at,
 		       (m.is_read AND (m.sender_id <> $1::uuid OR m.receiver_id IS NULL OR
-		        COALESCE((SELECT us.read_receipts FROM user_settings us WHERE us.user_id = m.receiver_id), TRUE))),
+		        COALESCE((SELECT cp.read_receipts FROM chat_privacy cp WHERE cp.owner_id = m.receiver_id AND cp.peer_id = m.sender_id), (SELECT us.read_receipts FROM user_settings us WHERE us.user_id = m.receiver_id), TRUE))),
 		       m.delivered_at, m.edited_at, m.deleted_at, m.expires_at, m.reply_to_message_id::text, m.silent,
 		       EXISTS (SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = $1::uuid)
 		FROM messages m
