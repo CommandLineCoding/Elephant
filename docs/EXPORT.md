@@ -77,7 +77,7 @@ One section per chat, with a list of chats at the top. Each message shows who se
 
 Secrets are left out (the password hash, token hashes, the two step secret and recovery codes, push endpoint URLs and group invite codes), since each would let whoever holds the file sign in as the person, push to their phone or join their groups. So is data about other people, such as who blocked the person or who reported them. The [API contract](API_CONTRACTS.md#13-export-your-data) lists every section and everything left out.
 
-Direct messages and statuses are end to end encrypted, so in this file they are the ciphertext the phones uploaded, which the server can't turn back into text. Not even the sender can read a direct message they sent, since it is encrypted for the recipient. So the file has only the group messages the person sent, which are readable because groups are not end to end encrypted yet. Asking with `include=direct_messages` adds the direct message ciphertext.
+Direct messages and statuses are end to end encrypted, so in this file they are the ciphertext the phones uploaded, which the server can't turn back into text. Not even the sender can read a direct message they sent, since it is encrypted for the recipient. So the file has only the group messages the person sent. Those sent before groups were end to end encrypted are readable; newer ones are ciphertext too (see [GROUP_E2EE.md](GROUP_E2EE.md)), and the readable copy is in the chats export. Asking with `include=direct_messages` adds the direct message ciphertext.
 
 ## Messages come in pages
 

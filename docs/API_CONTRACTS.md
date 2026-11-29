@@ -1038,7 +1038,7 @@ The reply has `Cache-Control: no-store`. Every list is `[]` when there is nothin
 | `statuses`, `received_statuses` | Statuses they posted (how many copies were made, not who saw them) and the copies encrypted for them that they can still see, as in [List statuses](#list-statuses): not ones that ran out, nor ones from someone either of them blocked. |
 | `reports` | Reports they sent, with the messages they chose to attach. |
 
-`content` is what the sending phone uploaded. For direct messages and statuses that is Signal ciphertext, which only the phones can read; the readable chats come from the phone's export. Group messages are a plaintext envelope (`type` 0), since they are not end to end encrypted yet.
+`content` is what the sending phone uploaded. For direct messages and statuses that is Signal ciphertext, which only the phones can read; the readable chats come from the phone's export. Group messages sent before groups were end to end encrypted are a plaintext envelope (`type` 0); newer ones are a sender key envelope (`type` 4, see [docs/GROUP_E2EE.md](GROUP_E2EE.md)), which only the members' phones can read.
 
 Left out on purpose:
 
