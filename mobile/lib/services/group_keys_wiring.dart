@@ -41,6 +41,14 @@ class SignalGroupKeyCrypto implements GroupKeyCrypto {
   @override
   Future<bool> hasKeyFrom(String groupId, String senderId) =>
       SignalService().hasGroupKeyFrom(groupId, senderId);
+
+  @override
+  Future<bool> hasOwnKey(String groupId) =>
+      SignalService().hasOwnGroupKey(groupId, _myId());
+
+  @override
+  Future<void> rotate(String groupId) =>
+      SignalService().rotateGroupKey(groupId, _myId());
 }
 
 const _uuid = Uuid();

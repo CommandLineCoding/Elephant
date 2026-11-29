@@ -31,7 +31,9 @@ import 'controllers/call/call_controller.dart';
 import 'pages/call/call_page.dart';
 import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
+import 'services/group_encryption.dart';
 import 'services/group_keys_wiring.dart';
+import 'widgets/ui/feedback.dart';
 
 /// Lets an incoming call open the call screen from anywhere in the app.
 final appNavigatorKey = GlobalKey<NavigatorState>();
@@ -89,6 +91,12 @@ Future<void> main(List<String> args) async {
   );
 
   activeChatController.onKeyMessage = groupKeys.handle;
+  final groupEncryption = GroupEncryption(
+    keys: groupKeys,
+    ledger: PrefsGroupKeyLedger(),
+    myId: currentUserId,
+  );
+  activeChatController.groupEncryption = groupEncryption;
 
   runApp(
     MultiProvider(
@@ -109,6 +117,20 @@ Future<void> main(List<String> args) async {
               currentUserIdProvider: currentUserId,
               onGroupUpdated: groupDetailsController.refreshInfo,
               groupKeys: groupKeys,
+              groupEncryption: groupEncryption,
+              onUpdateRequired: (messageId, reason) {
+                unawaited(activeChatController.dropRefusedSend(messageId));
+                final context = appNavigatorKey.currentContext;
+                if (context != null) {
+                  showSnack(
+                    context,
+                    reason.isEmpty
+                        ? 'Some members need to update Elephant before this group can be used.'
+                        : reason,
+                    isError: true,
+                  );
+                }
+              },
               onStatusChanged: () =>
                   unawaited(Statuses.instance.refresh(currentUserId())),
             ),

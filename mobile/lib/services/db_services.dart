@@ -697,6 +697,12 @@ class DatabaseHelper {
     await db.delete('signal_sender_keys');
   }
 
+  /// Drops a queued action, so it isn't tried again.
+  Future<void> removeQueuedAction(String id) async {
+    final db = await instance.database;
+    await db.delete('action_queue', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<void> queueAction(
     String id,
     String type,

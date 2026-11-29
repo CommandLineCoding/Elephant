@@ -42,12 +42,17 @@ class GroupMember {
   final String role;
   final DateTime? joinedAt;
 
+  /// Whether all of their devices can take part in end-to-end encrypted
+  /// groups.
+  final bool supportsGroupE2EE;
+
   GroupMember({
     required this.userId,
     required this.username,
     required this.displayName,
     required this.role,
     this.joinedAt,
+    this.supportsGroupE2EE = false,
   });
 
   bool get isAdmin => role == 'admin';
@@ -63,6 +68,7 @@ class GroupMember {
       joinedAt: DateTime.tryParse(
         json['joined_at']?.toString() ?? '',
       )?.toLocal(),
+      supportsGroupE2EE: json['group_e2ee'] == true,
     );
   }
 }

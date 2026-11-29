@@ -533,7 +533,15 @@ class DaySeparator extends StatelessWidget {
 class EncryptionNotice extends StatelessWidget {
   final bool isGroup;
 
-  const EncryptionNotice({super.key, required this.isGroup});
+  /// For a group: whether every member's app supports end-to-end encryption,
+  /// so its messages are. Null if the members aren't known yet.
+  final bool? groupEncrypted;
+
+  const EncryptionNotice({
+    super.key,
+    required this.isGroup,
+    this.groupEncrypted,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -544,17 +552,21 @@ class EncryptionNotice extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              isGroup ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+              isGroup && groupEncrypted != true
+                  ? Icons.lock_open_rounded
+                  : Icons.lock_outline_rounded,
               size: 18,
-              color: isGroup
+              color: isGroup && groupEncrypted != true
                   ? context.tokens.warning
                   : context.colors.onSurfaceVariant,
             ),
             const SizedBox(height: Insets.sm),
             Text(
-              isGroup
-                  ? 'Group messages are protected in transit but are not end-to-end encrypted yet.'
-                  : 'Messages are end-to-end encrypted. Only you and this contact can read them.',
+              !isGroup
+                  ? 'Messages are end-to-end encrypted. Only you and this contact can read them.'
+                  : groupEncrypted == true
+                  ? 'Messages are end-to-end encrypted. Only the members of this group can read them.'
+                  : 'Group messages are end-to-end encrypted once everyone in the group has the latest Elephant.',
               textAlign: TextAlign.center,
               style: context.text.bodySmall?.copyWith(height: 1.45),
             ),

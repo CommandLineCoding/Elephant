@@ -21,6 +21,12 @@ abstract class GroupKeyCrypto {
   Future<void> accept(String groupId, String senderId, String key);
 
   Future<bool> hasKeyFrom(String groupId, String senderId);
+
+  /// Whether we already have a key of our own for the group.
+  Future<bool> hasOwnKey(String groupId);
+
+  /// Throws our key away, so the next one is new.
+  Future<void> rotate(String groupId);
 }
 
 /// How group keys travel. Each member hands their key for a group to the
@@ -76,34 +82,42 @@ class GroupKeys {
   String _id(String s) => s.toLowerCase();
 
   /// Hands our key for [groupId] to each of [userIds]. Someone who can't be
-  /// reached is skipped; they can ask for it later.
-  Future<void> shareWith(String groupId, Iterable<String> userIds) async {
+  /// reached is skipped, and they can ask for it later. Returns who it was
+  /// sent to.
+  Future<List<String>> shareWith(
+    String groupId,
+    Iterable<String> userIds,
+  ) async {
     final me = _id(myId());
     final targets = {
       for (final u in userIds)
         if (_id(u) != me) _id(u),
     };
-    if (targets.isEmpty) return;
+    if (targets.isEmpty) return [];
     final key = await crypto.distribution(groupId);
     final text = MessagePayload.encode(MessagePayload.groupKeyKind, {
       'group': groupId,
       'skdm': key,
     }, text: '');
+    final sent = <String>[];
     for (final user in targets) {
       try {
-        if (!await sendDirect(user, text)) {
+        if (await sendDirect(user, text)) {
+          sent.add(user);
+        } else {
           debugPrint("Group key not sent to $user: couldn't send");
         }
       } catch (e) {
         debugPrint("Group key not sent to $user: $e");
       }
     }
+    return sent;
   }
 
   /// Our key for [groupId] to every other member.
-  Future<void> shareWithAll(String groupId) async {
+  Future<List<String>> shareWithAll(String groupId) async {
     final members = await membersOf(groupId);
-    await shareWith(groupId, [for (final m in members) m.userId]);
+    return shareWith(groupId, [for (final m in members) m.userId]);
   }
 
   /// Asks [senderId] to send their key for [groupId] again, at most once in a
