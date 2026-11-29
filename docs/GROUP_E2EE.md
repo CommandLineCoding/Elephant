@@ -42,24 +42,24 @@ A member must not send a message with a key made before the membership last chan
 
 ## What the server does
 
-- **Relays and stores group frames as they are.** Nothing needs to parse a type-4 `content`. For a group marked encrypted (below) the server only checks that the envelope's `type` is `4`, and refuses type `0`, so a member's old app can't silently post plaintext into an encrypted group.
+- **Relays and stores group frames as they are.** Nothing needs to parse a type-4 `content`. The server only checks that the envelope's `type` is `4`, and refuses type `0` (see *Every group is encrypted*).
 - **`group_updated`** already goes to a group's live members when an admin changes it. It also goes when **membership changes**, with a `members_changed` flag. Clients refetch members and rotate or distribute as above.
 - **Admins-only groups need a change.** The server enforces "only admins post, apart from actions" by reading the hidden action line in plaintext. It can't in an encrypted group. Instead it accepts **`silent` frames** from members and still refuses their non-silent frames. The **clients** then drop anything a non-admin sent that isn't a valid action (a reaction, vote or pin). A member could therefore send junk flagged silent; it is dropped by every honest app, and costs only storage.
-- **Quoted previews.** The server builds `quoted_message` for replies by reading the stored original. For an encrypted group it returns only `reply_to_message_id`, and the app shows the quote from its own copy.
-- **History for new members.** Today a new member can fetch a group's whole history. For an encrypted group the server should return only messages from `joined_at` on: they couldn't read the rest, and it saves them downloading it.
+- **Quoted previews.** The server builds `quoted_message` for replies by reading the stored original, which it can't do for encrypted messages. It returns only `reply_to_message_id`, and the app shows the quote from its own copy.
+- **History for new members.** A new member can fetch a group's whole history. The server should return only messages from `joined_at` on: they couldn't read the rest, and it saves them downloading it.
 
-## Turning it on, and older apps
+## Every group is encrypted, and older apps
 
-A group has an **`encrypted`** flag, **off for every group that exists**. It is turned on once, by an admin, and **never off again** (turning it off would be a downgrade a server could force).
+There is no plaintext group. From the release that ships this, every group message must be an encrypted sender-key message (type `4`).
 
-- **Who can be in an encrypted group.** The app says what it supports when it uploads its prekeys (a `features` list, with `group_e2ee`), and the server keeps it. The group info shows each member's support. An admin sees **Turn on end-to-end encryption** only when **every member supports it**; until then the group shows how many members need to update.
-- **New groups** are created encrypted if the creator and everyone added support it, and otherwise not, with the same notice.
-- **Adding someone** to an encrypted group is refused (`409`) if their app doesn't support it.
-- **Old apps keep working in unencrypted groups.** Nothing changes for them until an admin turns it on, which they block until they update.
+- **The server refuses plaintext group messages** (type `0`) from any app, in any group. The refusal is `409` with `error_code: "update_required"` and the text "Update Elephant to keep chatting in groups", so an old app can say what to do.
+- **Members declare support.** The app says it supports group encryption when it uploads its prekeys (a `features` list with `group_e2ee`), and the server keeps it. A member whose app doesn't support it can't be added (`409`, same error code), so no group ever has a member who can't take part.
+- **Groups stay whole.** When a member's app stops supporting the protocol, the group can't post until they update. Nothing is decrypted for them in the meantime.
+- **Old history is not changed.** Messages sent before the release stay as they are, in plaintext, and the server can still read them. They are not re-encrypted. A new member can't read messages from before they joined.
 
 ## What the app shows
 
-- The notice "Group messages are not end-to-end encrypted yet" changes by group: **unencrypted** (with the count of members who need to update) or **end-to-end encrypted**, like a direct chat's.
+- The notice "Group messages are not end-to-end encrypted yet" goes away. Groups show the same end-to-end encryption notice as direct chats.
 - At the point you joined an encrypted group the chat shows "Messages before you joined can't be read" (a divider, not an error on each message).
 - A message that can't be read yet shows "Waiting for the encryption key", and then the message, or "Can't be read" if the key never comes (for example it was sent before you joined).
 - Mentions, polls, reactions and pins keep working: they are inside the ciphertext, as for direct chats.
@@ -77,6 +77,6 @@ Who is in a group, who sends, when, and how big a message is. The group's name a
 
 ## Plan
 
-1. **#192 (server):** the `encrypted` flag and its rule (type `4` only), `features` on prekey upload and in the member list, `silent` for members in admins-only groups, `members_changed` on `group_updated`, no quote previews and joined-at history for encrypted groups, `409` for adding an unsupporting member. Migration; docs.
-2. **#193 (app):** distribution, `group_key_request`, rotation, the "waiting for the key" state, the notices and the turn-on action. Round-trip, rotation, new-member and out-of-order tests, with two phones' worth of stores in one test.
-3. **Roll out:** ship the server first (nothing changes for anyone), then the app. Turn on for the project's own groups first.
+1. **#192 (server):** refuse type `0` group messages, `features` on prekey upload and in the member list, `silent` for members in admins-only groups, `members_changed` on `group_updated`, no quote previews and joined-at history, `409` for adding an unsupporting member. Migration; docs.
+2. **#193 (app):** distribution, `group_key_request`, rotation, the "waiting for the key" state and the notices. Round-trip, rotation, new-member and out-of-order tests, with two members' stores in one test.
+3. **Roll out:** the server and app ship in the same release, because old apps can't post to groups once the server refuses plaintext. Announce it in the release notes.
