@@ -251,3 +251,50 @@ func TestANewMemberSeesHistoryFromWhenTheyJoinedWhenRequired(t *testing.T) {
 		t.Errorf("history should start from when they joined: %v", got)
 	}
 }
+
+func TestEditingAGroupMessageNeedsEncryptionWhenRequired(t *testing.T) {
+	g, admin, _, _ := aGroup(t)
+	var adminID, msgID string
+	if err := config.DB.QueryRow(t.Context(), `SELECT created_by::text FROM groups WHERE id = $1::uuid`, g.ID).Scan(&adminID); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.DB.QueryRow(t.Context(),
+		`INSERT INTO messages (sender_id, group_id, content) VALUES ($1::uuid, $2::uuid, '{"type":4,"ciphertext":"a"}') RETURNING id::text`,
+		adminID, g.ID).Scan(&msgID); err != nil {
+		t.Fatal(err)
+	}
+	edit := func(content string) (int, models.JSONResponse) {
+		return callJSON(t, "PUT", "/api/messages/"+msgID, admin, map[string]interface{}{"content": content})
+	}
+	plain := `{"type":0,"ciphertext":"edited"}`
+	sealed := `{"type":4,"ciphertext":"edited"}`
+
+	requireGroupE2EE(t, false)
+	if code, resp := edit(plain); code != http.StatusOK {
+		t.Fatalf("a plaintext edit was refused though encryption isn't required: %d %s", code, resp.Error)
+	}
+
+	requireGroupE2EE(t, true)
+	code, resp := edit(plain)
+	if code != http.StatusConflict || resp.ErrorCode != "update_required" {
+		t.Errorf("a plaintext edit of a group message was accepted: %d %+v", code, resp)
+	}
+	if code, resp := edit(sealed); code != http.StatusOK {
+		t.Errorf("an encrypted edit was refused: %d %s", code, resp.Error)
+	}
+}
+
+func TestEditingADirectMessageIsUnaffected(t *testing.T) {
+	sender, receiver := sessionUser(t), sessionUser(t)
+	tok := tokenFor(t, sender)
+	var msgID string
+	if err := config.DB.QueryRow(t.Context(),
+		`INSERT INTO messages (sender_id, receiver_id, content) VALUES ($1::uuid, $2::uuid, '{"type":3,"ciphertext":"a"}') RETURNING id::text`,
+		sender, receiver).Scan(&msgID); err != nil {
+		t.Fatal(err)
+	}
+	requireGroupE2EE(t, true)
+	if code, resp := callJSON(t, "PUT", "/api/messages/"+msgID, tok, map[string]interface{}{"content": `{"type":3,"ciphertext":"b"}`}); code != http.StatusOK {
+		t.Errorf("a direct message edit was refused: %d %s", code, resp.Error)
+	}
+}
