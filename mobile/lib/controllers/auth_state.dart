@@ -8,6 +8,7 @@ import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/services/broadcast_lists.dart';
+import 'package:mobile/services/chat_privacy.dart';
 import 'package:mobile/services/statuses.dart';
 import 'package:mobile/services/chat_folders.dart';
 import 'package:mobile/services/chat_appearance.dart';
@@ -479,6 +480,7 @@ class AuthState extends ChangeNotifier {
     Nicknames.instance.reset();
     PeerProfiles.instance.reset();
     PrivacySettings.instance.reset();
+    ChatPrivacy.instance.reset();
     ChatAppearance.instance.forgetChats();
     _token = null;
     _currentUser = null;
@@ -535,6 +537,7 @@ class AuthState extends ChangeNotifier {
       Nicknames.instance.reset();
       PeerProfiles.instance.reset();
       PrivacySettings.instance.reset();
+      ChatPrivacy.instance.reset();
       ChatAppearance.instance.forgetChats();
       _token = null;
       _currentUser = null;
