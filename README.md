@@ -202,6 +202,7 @@ See [mobile/README.md](mobile/README.md) for details on pointing the app at a lo
 | `TOTP_ENCRYPTION_KEY` | What two-step sign-in secrets are encrypted with in the database. Empty uses `JWT_SECRET`, but then changing `JWT_SECRET` locks out everyone who turned two-step sign-in on, so set this to keep them apart | `JWT_SECRET` |
 | `ADMIN_USER_IDS` | Comma-separated user IDs of the accounts that may read reports of spam and abuse (`GET /api/admin/reports`). Empty means nobody can | — |
 | `CLEANUP_INTERVAL_MINUTES` | How often the server deletes expired data (sign-in tokens that ran out, push endpoints that keep failing). With several servers on one database only one cleans at a time. `0` turns it off | `10` |
+| `PUSH_JITTER_SECONDS` | The most random extra seconds before a chat message's push ping goes out, so its timing reveals less about who is writing to whom. Calls are never delayed. `0` turns it off | `10` |
 | `PUSH_ALLOW_PRIVATE_ENDPOINTS` | Let users register [UnifiedPush](https://unifiedpush.org) endpoints on private or loopback addresses over plain HTTP, e.g. a self-hosted ntfy on your LAN. Off by default so the server can't be pointed at your internal network | `false` |
 | `STUN_URLS` | Comma-separated STUN servers for calls. Set it empty for none (calls then only connect on the same network) | `stun:stun.cloudflare.com:3478` |
 | `TURN_URLS`, `TURN_SECRET` | Your own [coturn](#calls-and-turn) relay: its URLs (e.g. `turn:turn.example.org:3478?transport=udp,turn:turn.example.org:3478?transport=tcp`) and its `static-auth-secret` | — |

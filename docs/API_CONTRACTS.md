@@ -715,7 +715,7 @@ Each user keeps at most 5 endpoints. Registering a sixth drops the one that was 
 
 #### The ping
 
-When a **chat message** is for a user who has **no live WebSocket**, the server sends one request to each of their endpoints, about a second after the message is stored:
+When a **chat message** is for a user who has **no live WebSocket**, the server sends one request to each of their endpoints, a second or so after the message is stored. The wait is a random extra share of up to `PUSH_JITTER_SECONDS` (default 10), so the timing of pings says less about who is writing to whom. Several messages to one person close together share one ping, and pings to one person are at least five seconds apart:
 
 ```
 POST <endpoint>
@@ -727,7 +727,7 @@ TTL: 3600
 
 The ping carries **no message content, sender or conversation**, so the push server learns only that something arrived. On receiving it, the app connects and fetches its messages as usual.
 
-A **call** to someone whose app isn't connected sends the same ping straight away (not spaced), with `TTL: 60` since a call only rings for a minute. The payload is identical, so the push server can't tell a call from a message. The app asks [`GET /api/calls/pending`](#pending-call) on every ping to find out. Pings to one user are spaced at least 5 seconds apart, and messages that arrive meanwhile are covered by the next ping. Redirects are not followed. An endpoint that answers `404` or `410` is removed automatically. Typing indicators and read receipts never trigger a ping.
+A **call** to someone whose app isn't connected sends the same ping straight away (not spaced, and not jittered), with `TTL: 60` since a call only rings for a minute. The payload is identical, so the push server can't tell a call from a message. The app asks [`GET /api/calls/pending`](#pending-call) on every ping to find out. Pings to one user are spaced at least 5 seconds apart, and messages that arrive meanwhile are covered by the next ping. Redirects are not followed. An endpoint that answers `404` or `410` is removed automatically. Typing indicators and read receipts never trigger a ping.
 
 ### 6. Remove a Push Endpoint
 

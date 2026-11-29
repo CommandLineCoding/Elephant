@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand"
 	"net"
 	"net/http"
 	"net/url"
@@ -55,6 +56,12 @@ type PushService struct {
 	settle      time.Duration
 	minInterval time.Duration
 
+	// jitter is the most extra time a message ping waits, in whole seconds,
+	// picked at random each time. randn returns a number in [0, n); tests
+	// replace it.
+	jitter time.Duration
+	randn  func(n int64) int64
+
 	queue chan pushJob
 
 	mu    sync.Mutex
@@ -87,6 +94,8 @@ func NewPushService(allowPrivate bool) *PushService {
 		allowPrivate: allowPrivate,
 		settle:       time.Second,
 		minInterval:  5 * time.Second,
+		jitter:       PushJitter(),
+		randn:        rand.Int63n,
 		queue:        make(chan pushJob, 1024),
 		state:        make(map[string]*pushState),
 	}
@@ -127,10 +136,7 @@ func (p *PushService) notify(userID string) {
 		return
 	}
 
-	wait := p.settle
-	if spaced := time.Until(st.last.Add(p.minInterval)); spaced > wait {
-		wait = spaced
-	}
+	wait := p.delayFor(st)
 	st.timer = time.AfterFunc(wait, func() {
 		p.mu.Lock()
 		st.timer = nil
@@ -143,6 +149,31 @@ func (p *PushService) notify(userID string) {
 			log.Println("push: queue full, dropping a ping")
 		}
 	})
+}
+
+// delayFor is how long a message ping waits: the settle time, plus a random
+// share of the jitter, and at least until the user's spacing allows. The
+// caller holds p.mu.
+func (p *PushService) delayFor(st *pushState) time.Duration {
+	wait := p.settle
+	if p.jitter > 0 {
+		// Whole seconds, as the setting is: a number from 0 to the jitter.
+		wait += time.Duration(p.randn(int64(p.jitter/time.Second)+1)) * time.Second
+	}
+	if spaced := time.Until(st.last.Add(p.minInterval)); spaced > wait {
+		wait = spaced
+	}
+	return wait
+}
+
+// PushJitter reads PUSH_JITTER_SECONDS. Zero, or anything that isn't a
+// positive whole number, means no jitter.
+func PushJitter() time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(env.PUSH_JITTER_SECONDS))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return time.Duration(n) * time.Second
 }
 
 // NotifyCall pings a user straight away because a call is ringing for them.

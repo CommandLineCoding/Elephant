@@ -224,6 +224,7 @@ func fastPushService() *PushService {
 	p := NewPushService(true)
 	p.settle = 20 * time.Millisecond
 	p.minInterval = 300 * time.Millisecond
+	p.jitter = 0
 	p.Start(2)
 	return p
 }
