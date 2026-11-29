@@ -102,27 +102,180 @@ void showUserCard(BuildContext context) {
 }
 
 /// The "You" tab: profile card and settings.
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   final bool embedded;
 
   const SettingsPage({super.key, this.embedded = false});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+/// One setting in the list: where it is grouped, and the words that find it.
+class _Entry {
+  final String group;
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final List<String> keywords;
+  final VoidCallback onTap;
+
+  const _Entry({
+    required this.group,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.keywords = const [],
+    required this.onTap,
+  });
+
+  /// Whether [query] (lower case) finds this setting.
+  bool matches(String query) {
+    final text = [
+      group,
+      title,
+      subtitle ?? '',
+      ...keywords,
+    ].join(' ').toLowerCase();
+    return text.contains(query);
+  }
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  final _search = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  /// The groups, in the order they appear on the page.
+  static const groups = [
+    'Account',
+    'Privacy and safety',
+    'Chats and data',
+    'About',
+  ];
 
   void _push(BuildContext context, Widget page) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
+  /// Every setting, with where it lives and what finds it.
+  List<_Entry> _entries(BuildContext context) {
+    final themes = context.watch<ThemeProvider>();
+    final palette = themes.palette;
+    return [
+      _Entry(
+        group: 'Account',
+        icon: Icons.person_outline_rounded,
+        title: 'Account',
+        subtitle: 'Username, server and sign out',
+        keywords: const [
+          'username',
+          'password',
+          'server',
+          'sign out',
+          'log out',
+        ],
+        onTap: () => _push(context, const AccountsSettings()),
+      ),
+      _Entry(
+        group: 'Account',
+        icon: Icons.notifications_none_rounded,
+        title: 'Notifications',
+        subtitle: 'Alerts for new messages',
+        keywords: const ['alerts', 'sound', 'push'],
+        onTap: () => _push(context, const NotificationsSettingsPage()),
+      ),
+      _Entry(
+        group: 'Account',
+        icon: Icons.palette_outlined,
+        title: 'Appearance',
+        subtitle: themes.followsSystem
+            ? '${palette.name}, matching your phone'
+            : palette.name,
+        keywords: const ['theme', 'dark', 'light', 'colour', 'color', 'font'],
+        onTap: () => _push(context, const AppearanceSettings()),
+      ),
+      _Entry(
+        group: 'Privacy and safety',
+        icon: Icons.shield_outlined,
+        title: 'Privacy & security',
+        subtitle: 'Encryption keys and sessions',
+        keywords: const [
+          'read receipts',
+          'online',
+          'typing',
+          'two-step',
+          'two step',
+          'devices',
+          'sessions',
+          'app lock',
+          'block',
+          'report',
+          'groups',
+        ],
+        onTap: () => _push(context, const PrivacySecuritySettingsPage()),
+      ),
+      _Entry(
+        group: 'Chats and data',
+        icon: Icons.folder_outlined,
+        title: 'Chat folders',
+        subtitle: 'Sort your chats',
+        keywords: const ['folder', 'archive', 'pin', 'mute'],
+        onTap: () => _push(context, const ChatFoldersPage()),
+      ),
+      _Entry(
+        group: 'Chats and data',
+        icon: Icons.star_outline_rounded,
+        title: 'Starred messages',
+        subtitle: 'Messages you saved',
+        keywords: const ['star', 'saved', 'favourite', 'favorite'],
+        onTap: () => _push(context, const StarredMessagesPage()),
+      ),
+      _Entry(
+        group: 'Chats and data',
+        icon: Icons.cloud_upload_outlined,
+        title: 'Chat backup',
+        subtitle: 'Save your chats to a file, or restore them',
+        keywords: const ['backup', 'restore', 'export', 'passphrase'],
+        onTap: () => _push(context, const BackupPage()),
+      ),
+      _Entry(
+        group: 'About',
+        icon: Icons.help_outline_rounded,
+        title: 'Help & about',
+        keywords: const ['version', 'help', 'licence', 'license', 'source'],
+        onTap: () => _push(context, const HelpAboutPage()),
+      ),
+    ];
+  }
+
+  Widget _tile(BuildContext context, _Entry e) => ElephantTile(
+    icon: e.icon,
+    title: e.title,
+    subtitle: e.subtitle,
+    onTap: e.onTap,
+  );
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthState>().currentUser;
-    final themes = context.watch<ThemeProvider>();
-    final palette = themes.palette;
+    final entries = _entries(context);
+    final query = _query.toLowerCase();
+    final found = query.isEmpty
+        ? const <_Entry>[]
+        : entries.where((e) => e.matches(query)).toList();
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
         SliverAppBar(
           pinned: true,
-          automaticallyImplyLeading: !embedded,
+          automaticallyImplyLeading: !widget.embedded,
           backgroundColor: Colors.transparent,
           flexibleSpace: const HeaderBackground(),
           title: const Text('You'),
@@ -194,69 +347,42 @@ class SettingsPage extends StatelessWidget {
             ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            Insets.page,
+            Insets.md,
+            Insets.page,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: SearchField(
+              controller: _search,
+              hint: 'Search settings',
+              onChanged: (value) => setState(() => _query = value.trim()),
+            ),
+          ),
+        ),
         SliverList.list(
           children: [
-            const SectionLabel('Settings'),
-            Section(
-              children: [
-                ElephantTile(
-                  icon: Icons.person_outline_rounded,
-                  title: 'Account',
-                  subtitle: 'Username, server and sign out',
-                  onTap: () => _push(context, const AccountsSettings()),
-                ),
-                ElephantTile(
-                  icon: Icons.notifications_none_rounded,
-                  title: 'Notifications',
-                  subtitle: 'Alerts for new messages',
-                  onTap: () =>
-                      _push(context, const NotificationsSettingsPage()),
-                ),
-                ElephantTile(
-                  icon: Icons.shield_outlined,
-                  title: 'Privacy & security',
-                  subtitle: 'Encryption keys and sessions',
-                  onTap: () =>
-                      _push(context, const PrivacySecuritySettingsPage()),
-                ),
-                ElephantTile(
-                  icon: Icons.folder_outlined,
-                  title: 'Chat folders',
-                  subtitle: 'Sort your chats',
-                  onTap: () => _push(context, const ChatFoldersPage()),
-                ),
-                ElephantTile(
-                  icon: Icons.cloud_upload_outlined,
-                  title: 'Chat backup',
-                  subtitle: 'Save your chats to a file, or restore them',
-                  onTap: () => _push(context, const BackupPage()),
-                ),
-                ElephantTile(
-                  icon: Icons.star_outline_rounded,
-                  title: 'Starred messages',
-                  subtitle: 'Messages you saved',
-                  onTap: () => _push(context, const StarredMessagesPage()),
-                ),
-                ElephantTile(
-                  icon: Icons.palette_outlined,
-                  title: 'Appearance',
-                  subtitle: themes.followsSystem
-                      ? '${palette.name}, matching your phone'
-                      : palette.name,
-                  onTap: () => _push(context, const AppearanceSettings()),
+            if (query.isNotEmpty)
+              if (found.isEmpty)
+                const EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'No settings found',
+                  message: 'Try another word, like "privacy" or "backup".',
+                )
+              else
+                Section(children: [for (final e in found) _tile(context, e)])
+            else
+              for (final group in groups) ...[
+                SectionLabel(group),
+                Section(
+                  children: [
+                    for (final e in entries)
+                      if (e.group == group) _tile(context, e),
+                  ],
                 ),
               ],
-            ),
-            const SectionLabel('About'),
-            Section(
-              children: [
-                ElephantTile(
-                  icon: Icons.help_outline_rounded,
-                  title: 'Help & about',
-                  onTap: () => _push(context, const HelpAboutPage()),
-                ),
-              ],
-            ),
             Padding(
               padding: const EdgeInsets.all(Insets.xl),
               child: Text(
