@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/core/mention.dart';
 import 'package:mobile/core/message_envelope.dart';
+import 'package:mobile/core/message_payload.dart';
+import 'package:mobile/services/group_keys.dart';
 import 'package:mobile/services/signal_service.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
@@ -27,12 +29,16 @@ class ChatEventHandler {
   /// Called when someone posted a status for this person, or saw theirs.
   final void Function()? onStatusChanged;
 
+  /// Handles the key messages members send each other for group encryption.
+  final GroupKeys? groupKeys;
+
   ChatEventHandler({
     required this.inboxController,
     required this.activeChatController,
     required this.currentUserIdProvider,
     this.onGroupUpdated,
     this.onStatusChanged,
+    this.groupKeys,
     void Function(List<String> messageIds)? acknowledge,
   }) {
     this.acknowledge = acknowledge ?? _ws.sendDelivered;
@@ -225,6 +231,7 @@ class ChatEventHandler {
     final content = await SignalService().decodeIncoming(
       senderId,
       data['content']?.toString() ?? '',
+      groupId: _id(data['group_id']),
     );
     // If it can't be read, keep the text we have rather than replace it with a
     // placeholder. The edit still shows up the next time history is loaded.
@@ -260,7 +267,24 @@ class ChatEventHandler {
     if (chatId == null || senderId.isEmpty) return;
 
     final rawContent = data['content']?.toString() ?? '';
-    final content = await SignalService().decodeIncoming(senderId, rawContent);
+    final content = await SignalService().decodeIncoming(
+      senderId,
+      rawContent,
+      groupId: _id(data['group_id']),
+    );
+
+    // A group key, or a request for one, from another member: handled here and
+    // never shown. Only a direct message can carry one.
+    final keys = groupKeys;
+    if (keys != null && _id(data['group_id']) == null) {
+      final payload = MessagePayload.split(content).payload;
+      if (GroupKeys.isKeyPayload(payload)) {
+        final id = data['message_id']?.toString() ?? '';
+        if (id.isNotEmpty) acknowledge([id]);
+        await keys.handle(senderId, payload!);
+        return;
+      }
+    }
 
     final isOpen = _isOpen(chatId);
     var message = Message.fromJson(

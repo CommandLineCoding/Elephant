@@ -29,7 +29,20 @@ class MessagePayload {
   const MessagePayload(this.kind, this.data);
 
   /// Payloads that change the chat's state without being messages themselves.
-  static const actionKinds = {'reaction', 'vote', 'pin'};
+  ///
+  /// `group_key` and `group_key_request` carry a member's group encryption key
+  /// (or ask for it) between two people. They are never shown (see
+  /// docs/GROUP_E2EE.md).
+  static const actionKinds = {
+    'reaction',
+    'vote',
+    'pin',
+    groupKeyKind,
+    groupKeyRequestKind,
+  };
+
+  static const groupKeyKind = 'group_key';
+  static const groupKeyRequestKind = 'group_key_request';
 
   static const _prefix = '[//]: # (elephant:v1:';
   static const _actionTag = 'act:';

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile/core/message_envelope.dart';
+import 'package:mobile/services/group_crypto.dart';
 import 'package:mobile/services/sqlite_signal_store.dart';
 import 'package:mobile/services/db_services.dart';
 import 'api_services.dart';
@@ -302,10 +303,17 @@ class SignalService {
   /// Turns wire content into readable text. Plaintext envelopes (groups) are
   /// unwrapped, Signal envelopes are decrypted, and failures become a
   /// [MessageEnvelope.locked] placeholder instead of throwing.
-  Future<String> decodeIncoming(String senderId, String content) async {
+  Future<String> decodeIncoming(
+    String senderId,
+    String content, {
+    String? groupId,
+  }) async {
     final envelope = MessageEnvelope.tryParse(content);
     if (envelope == null) return content;
     if (envelope.isPlaintext) return envelope.body;
+    if (envelope.isSenderKey) {
+      return _decodeGroup(groupId, senderId, envelope);
+    }
 
     try {
       return await _serial(() => _decrypt(senderId, envelope));
@@ -330,6 +338,66 @@ class SignalService {
       return MessageEnvelope.locked('Unable to decrypt this message');
     }
   }
+
+  // --- Group messages ---
+
+  /// Told when a group message can't be read because the sender's key hasn't
+  /// reached us, so the app can ask for it.
+  void Function(String groupId, String senderId)? onGroupKeyMissing;
+
+  GroupCrypto? _groupCrypto;
+
+  /// Tests use group keys held in memory instead of the app's database.
+  @visibleForTesting
+  void useGroupCrypto(GroupCrypto crypto) => _groupCrypto = crypto;
+
+  Future<GroupCrypto> _group() async {
+    await initStore();
+    return _groupCrypto ??= GroupCrypto(_store);
+  }
+
+  Future<String> _decodeGroup(
+    String? groupId,
+    String senderId,
+    MessageEnvelope envelope,
+  ) async {
+    if (groupId == null) {
+      return MessageEnvelope.locked('Unable to decrypt this message');
+    }
+    try {
+      return await _serial(
+        () async => (await _group()).decrypt(groupId, senderId, envelope),
+      );
+    } on GroupKeyMissing {
+      onGroupKeyMissing?.call(groupId, senderId);
+      return MessageEnvelope.locked(MessageEnvelope.waitingForKey);
+    } catch (e) {
+      debugPrint("E2EE: group decrypt failed from $senderId: $e");
+      return MessageEnvelope.locked('Unable to decrypt this message');
+    }
+  }
+
+  /// Encrypts [plaintext] for the group with our key, making it if we have none.
+  Future<String> encryptGroup(String groupId, String myId, String plaintext) =>
+      _serial(() async => (await _group()).encrypt(groupId, myId, plaintext));
+
+  /// Our key for the group (base64), to hand to a member.
+  Future<String> groupKeyDistribution(String groupId, String myId) =>
+      _serial(() async => (await _group()).distribution(groupId, myId));
+
+  /// Keeps the key [senderId] handed us for the group.
+  Future<void> acceptGroupKey(String groupId, String senderId, String key) =>
+      _serial(() async => (await _group()).accept(groupId, senderId, key));
+
+  Future<bool> hasGroupKeyFrom(String groupId, String senderId) =>
+      _serial(() async => (await _group()).hasKeyFrom(groupId, senderId));
+
+  Future<bool> hasOwnGroupKey(String groupId, String myId) =>
+      _serial(() async => (await _group()).hasOwnKey(groupId, myId));
+
+  /// Throws our key for the group away, so the next one is new.
+  Future<void> rotateGroupKey(String groupId, String myId) =>
+      _serial(() async => (await _group()).rotate(groupId, myId));
 
   Future<String> _decrypt(String senderId, MessageEnvelope envelope) async {
     await initStore();

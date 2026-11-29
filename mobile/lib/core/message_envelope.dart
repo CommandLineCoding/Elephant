@@ -77,5 +77,8 @@ class MessageEnvelope {
     return plainMentions(summarizeMessage(parts.text, parts.payload));
   }
 
+  /// The placeholder for a group message whose key hasn't reached us yet.
+  static const String waitingForKey = 'Waiting for the encryption key';
+
   static String locked(String reason) => '$lockedPrefix$reason';
 }

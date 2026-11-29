@@ -12,6 +12,7 @@ import 'package:mobile/core/message_payload.dart';
 import 'package:mobile/core/poll.dart';
 import 'package:mobile/core/shared_contact.dart';
 import 'package:mobile/core/shared_location.dart';
+import 'package:mobile/services/group_keys.dart';
 import 'package:mobile/services/starred_messages.dart';
 import 'package:mobile/services/signal_service.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -145,6 +146,11 @@ class ActiveChatController extends ChangeNotifier {
   /// Called after a message is deleted, so the chat list can follow (set from
   /// main.dart).
   Future<void> Function(String chatId)? onMessageDeleted;
+
+  /// Handed each group key message (or request for one) found while reading a
+  /// direct chat's history, so one that arrived while the app was closed is
+  /// still acted on.
+  Future<void> Function(String senderId, MessagePayload payload)? onKeyMessage;
 
   /// Deletes [message] in the open chat. For [forEveryone] it has to be ours:
   /// it becomes "This message was deleted" for everyone. Otherwise it's only
@@ -434,6 +440,23 @@ class ActiveChatController extends ChangeNotifier {
     }
   }
 
+  /// Reads [peerId]'s direct chat as opening it would, without showing it:
+  /// decrypts what hasn't been read, keeps it, and acts on any group keys in
+  /// it. Used to pick up keys that arrived while the app was closed.
+  Future<void> catchUpDirectChat(String peerId) async {
+    try {
+      final res = await _api.getChatHistory(peerId);
+      final page = await _decodeServerPage(
+        peerId,
+        ApiService.dataList(res.data),
+        isGroup: false,
+      );
+      await _cache(peerId, page);
+    } catch (e) {
+      debugPrint("Couldn't catch up on the chat with $peerId: $e");
+    }
+  }
+
   /// Refetches the newest page, e.g. after resuming the app.
   Future<void> syncActiveChatSilently() async {
     final targetUid = currentChatUserId;
@@ -464,8 +487,10 @@ class ActiveChatController extends ChangeNotifier {
   /// only decrypting what is new or was edited since it was cached.
   Future<List<Message>> _decodeServerPage(
     String chatId,
-    List<dynamic> rows,
-  ) async {
+    List<dynamic> rows, {
+    bool? isGroup,
+  }) async {
+    final inGroup = isGroup ?? isCurrentChatGroup;
     final db = await DatabaseHelper.instance.database;
     final cached = await db.query(
       'messages',
@@ -507,7 +532,15 @@ class ActiveChatController extends ChangeNotifier {
         content = await SignalService().decodeIncoming(
           msg.senderId,
           msg.content,
+          groupId: inGroup ? chatId : null,
         );
+        // A group key found in a direct chat's history, read for the first time.
+        if (!inGroup && !_isMine(msg)) {
+          final payload = MessagePayload.split(content).payload;
+          if (payload != null && GroupKeys.isKeyPayload(payload)) {
+            await onKeyMessage?.call(msg.senderId, payload);
+          }
+        }
       }
 
       result.add(msg.copyWith(content: content));
