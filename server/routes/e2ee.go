@@ -10,6 +10,7 @@ func E2EERoute(router chi.Router) {
 	router.Use(middlewares.AuthGuard)
 
 	router.Post("/keys", controllers.HandleUploadE2EEKeys)
+	router.Put("/features", controllers.HandleSetDeviceFeatures)
 	router.Get("/bundle/{userId}", controllers.HandleGetPrekeyBundle)
 
 	router.Post("/verify", controllers.HandleSetVerification)

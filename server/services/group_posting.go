@@ -7,6 +7,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/commandlinecoding/elephant/server/env"
 	"github.com/commandlinecoding/elephant/server/models"
 	"github.com/commandlinecoding/elephant/server/repository"
 )
@@ -30,7 +31,31 @@ func mayPostToGroup(ctx context.Context, msg models.WSMessage) bool {
 	if !isMember {
 		return false
 	}
-	return mayPost || isActionContent(msg.Content)
+	// Once a group's messages are encrypted the server can't read the hidden
+	// action line, so a member's frame is let through if the sender marked it
+	// silent and it is an encrypted message. Every app drops a non-admin's
+	// silent frame that isn't a valid action (docs/GROUP_E2EE.md).
+	return mayPost || isActionContent(msg.Content) || (msg.Silent && models.IsSenderKeyEnvelope(msg.Content))
+}
+
+// groupMessageRefused reports whether a group message is refused because
+// group messages must be encrypted and this one isn't. Only on when
+// GROUP_E2EE_REQUIRED is.
+func groupMessageRefused(content string) bool {
+	return env.GroupE2EERequired() && !models.IsSenderKeyEnvelope(content)
+}
+
+// updateRequiredFrame is what the sender is told when a group message is
+// refused for not being encrypted, so an older app can say what to do.
+func updateRequiredFrame(msg models.WSMessage) []byte {
+	b, _ := json.Marshal(map[string]interface{}{
+		"type":       "error",
+		"error_code": "update_required",
+		"error":      "Update Elephant to keep chatting in groups",
+		"group_id":   msg.GroupID,
+		"message_id": msg.MessageID,
+	})
+	return b
 }
 
 // actionMarker begins the hidden line a structured action message ends with

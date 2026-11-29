@@ -112,6 +112,9 @@ func HandleJoinInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusNotFound, models.JSONResponse{Success: false, Error: "This invite link doesn't work any more"})
 		return
 	}
+	if refuseUnsupportedMember(w, r, uid) {
+		return
+	}
 	status, groupID, err := repository.NewGroupInviteRepository().Join(r.Context(), code, uid)
 	if errors.Is(err, repository.ErrNoInvite) {
 		writeJSON(w, http.StatusNotFound, models.JSONResponse{Success: false, Error: "This invite link doesn't work any more"})
@@ -122,8 +125,12 @@ func HandleJoinInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, models.JSONResponse{Success: false, Error: "Couldn't join the group"})
 		return
 	}
-	if status != "already_member" {
-		// Members load the new member list; for a request, the admins see it.
+	switch status {
+	case "joined":
+		// Members load the new member list and share their group keys.
+		go services.Hub.GroupMembersChanged(groupID)
+	case "requested":
+		// The admins see the request.
 		go services.Hub.GroupUpdated(groupID)
 	}
 	writeJSON(w, http.StatusOK, models.JSONResponse{Success: true, Data: map[string]string{"status": status, "group_id": groupID}})
@@ -146,6 +153,9 @@ func decideRequest(w http.ResponseWriter, r *http.Request, approve bool) {
 		writeJSON(w, http.StatusBadRequest, models.JSONResponse{Success: false, Error: "Invalid user ID"})
 		return
 	}
+	if approve && refuseUnsupportedMember(w, r, userID) {
+		return
+	}
 	found, err := repository.NewGroupInviteRepository().Decide(r.Context(), groupID, userID, approve)
 	if err != nil {
 		log.Printf("invites: could not decide: %v", err)
@@ -156,7 +166,11 @@ func decideRequest(w http.ResponseWriter, r *http.Request, approve bool) {
 		writeJSON(w, http.StatusNotFound, models.JSONResponse{Success: false, Error: "No such request"})
 		return
 	}
-	go services.Hub.GroupUpdated(groupID)
+	if approve {
+		go services.Hub.GroupMembersChanged(groupID)
+	} else {
+		go services.Hub.GroupUpdated(groupID)
+	}
 	writeJSON(w, http.StatusOK, models.JSONResponse{Success: true})
 }
 

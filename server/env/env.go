@@ -65,6 +65,14 @@ var (
 	// about who messaged whom. "0" turns it off. Calls are never delayed.
 	PUSH_JITTER_SECONDS string
 
+	// GROUP_E2EE_REQUIRED: when "true", every group message must be an
+	// end-to-end encrypted sender-key message, only members whose app supports
+	// it can join a group, and a new member sees history from when they joined.
+	// Default "false": apps that can't encrypt group messages yet keep working.
+	// Turn it on once the apps people use support group encryption. See
+	// docs/GROUP_E2EE.md.
+	GROUP_E2EE_REQUIRED string
+
 	// PUSH_ALLOW_PRIVATE_ENDPOINTS: allow UnifiedPush endpoints on private/loopback
 	// addresses over plain HTTP, e.g. a self-hosted ntfy on your LAN. Default "false".
 	PUSH_ALLOW_PRIVATE_ENDPOINTS string
@@ -140,6 +148,7 @@ func init() {
 	ADMIN_USER_IDS = getEnv("ADMIN_USER_IDS", "")
 	CLEANUP_INTERVAL_MINUTES = getEnv("CLEANUP_INTERVAL_MINUTES", "10")
 	PUSH_JITTER_SECONDS = getEnv("PUSH_JITTER_SECONDS", "10")
+	GROUP_E2EE_REQUIRED = getEnv("GROUP_E2EE_REQUIRED", "false")
 	PUSH_ALLOW_PRIVATE_ENDPOINTS = getEnv("PUSH_ALLOW_PRIVATE_ENDPOINTS", "false")
 	APP_LINK_FINGERPRINTS = getEnv("APP_LINK_FINGERPRINTS",
 		"ED:08:4D:C4:C9:06:E1:BB:75:13:80:32:81:2E:BE:0B:A2:2B:A7:8D:A7:3A:26:B8:69:D3:50:53:C0:AB:5F:1D")

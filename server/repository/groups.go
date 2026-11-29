@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/commandlinecoding/elephant/server/config"
+	"github.com/commandlinecoding/elephant/server/env"
 	"github.com/commandlinecoding/elephant/server/models"
 	"github.com/jackc/pgx/v5"
 )
@@ -121,10 +122,15 @@ func (r *GroupRepository) GetGroupMessages(ctx context.Context, groupID, readerI
 			(SELECT cleared_at FROM conversation_clears
 			 WHERE user_id = $4::uuid AND group_id = $1::uuid),
 			'-infinity')
+		  -- With group encryption required, a member gets what was sent from
+		  -- when they joined: they couldn't read the rest.
+		  AND ($5::boolean = FALSE OR m.created_at >= COALESCE(
+			(SELECT joined_at FROM group_members WHERE group_id = $1::uuid AND user_id = $4::uuid),
+			'infinity'))
 		ORDER BY m.created_at DESC
 		LIMIT $3;
 	`
-	rows, err := config.DB.Query(ctx, query, groupID, before, limit, readerID)
+	rows, err := config.DB.Query(ctx, query, groupID, before, limit, readerID, env.GroupE2EERequired())
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +147,7 @@ func (r *GroupRepository) GetGroupMessages(ctx context.Context, groupID, readerI
 		}
 
 		m.GroupID = groupID
-		if m.ReplyToMessageID != nil && qSender != nil && qContent != nil {
+		if m.ReplyToMessageID != nil && qSender != nil && qContent != nil && !models.IsSenderKeyEnvelope(*qContent) {
 			m.QuotedMessage = &models.QuotedMessage{
 				ID:       *m.ReplyToMessageID,
 				SenderID: *qSender,
@@ -155,7 +161,8 @@ func (r *GroupRepository) GetGroupMessages(ctx context.Context, groupID, readerI
 
 func (r *GroupRepository) GetMembersDetails(ctx context.Context, groupID string) ([]models.GroupMemberDetail, error) {
 	query := `
-		SELECT gm.user_id, u.username, COALESCE(u.display_name, '') AS display_name, gm.role, gm.joined_at
+		SELECT gm.user_id, u.username, COALESCE(u.display_name, '') AS display_name, gm.role, gm.joined_at,
+		       COALESCE((SELECT bool_and('group_e2ee' = ANY(d.features)) FROM user_devices d WHERE d.user_id = gm.user_id), FALSE) AS group_e2ee
 		FROM group_members gm
 		JOIN users u ON gm.user_id = u.id
 		WHERE gm.group_id = $1
@@ -170,7 +177,7 @@ func (r *GroupRepository) GetMembersDetails(ctx context.Context, groupID string)
 	var members []models.GroupMemberDetail = []models.GroupMemberDetail{}
 	for rows.Next() {
 		var m models.GroupMemberDetail
-		err := rows.Scan(&m.UserID, &m.Username, &m.DisplayName, &m.Role, &m.JoinedAt)
+		err := rows.Scan(&m.UserID, &m.Username, &m.DisplayName, &m.Role, &m.JoinedAt, &m.GroupE2EE)
 		if err != nil {
 			return nil, err
 		}

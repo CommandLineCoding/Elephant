@@ -6,6 +6,7 @@ import (
 
 	"github.com/commandlinecoding/elephant/server/middlewares"
 	"github.com/commandlinecoding/elephant/server/models"
+	"github.com/commandlinecoding/elephant/server/repository"
 	"github.com/commandlinecoding/elephant/server/services"
 	"github.com/go-chi/chi/v5"
 )
@@ -137,4 +138,35 @@ func HandleResetKeys(w http.ResponseWriter, r *http.Request) {
 			"message": "All encryption keys wiped successfully. Please re-generate and upload a new prekey bundle.",
 		},
 	})
+}
+
+// HandleSetDeviceFeatures handles PUT /api/e2ee/features: a device says what
+// it supports (such as "group_e2ee"), without uploading keys. The app does
+// this on every start, so a device that updated is counted from then on.
+func HandleSetDeviceFeatures(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	uid, _ := r.Context().Value(middlewares.UserIDKey).(string)
+
+	var req models.FeaturesReq
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Invalid payload syntax"})
+		return
+	}
+	if req.DeviceID == "" {
+		req.DeviceID = "main"
+	}
+
+	found, err := repository.NewE2EERepository().SetFeatures(r.Context(), uid, req.DeviceID, req.Features)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to save what this device supports"})
+		return
+	}
+	if !found {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "This device has not uploaded its keys yet"})
+		return
+	}
+	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: repository.CleanFeatures(req.Features)})
 }

@@ -29,4 +29,7 @@ type GroupMemberDetail struct {
 	DisplayName string    `json:"display_name"`
 	Role        string    `json:"role"`
 	JoinedAt    time.Time `json:"joined_at"`
+	// GroupE2EE is whether all of this member's devices can take part in
+	// end-to-end encrypted groups.
+	GroupE2EE bool `json:"group_e2ee"`
 }

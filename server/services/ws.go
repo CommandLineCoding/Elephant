@@ -369,13 +369,24 @@ func (h *WSHub) Disconnect(userID string) {
 
 // GroupUpdated tells the live members of a group that its details changed (its
 // name, description or who may post), so their apps load them again.
-func (h *WSHub) GroupUpdated(groupID string) {
+func (h *WSHub) GroupUpdated(groupID string) { h.announceGroup(groupID, false) }
+
+// GroupMembersChanged is GroupUpdated for a change in who is in the group. The
+// frame says so (members_changed), because apps then load the members and
+// rotate or share their group keys.
+func (h *WSHub) GroupMembersChanged(groupID string) { h.announceGroup(groupID, true) }
+
+func (h *WSHub) announceGroup(groupID string, membersChanged bool) {
 	members, err := repository.NewGroupRepository().GetGroupMembers(context.Background(), groupID)
 	if err != nil {
 		log.Printf("Group update not announced, couldn't load members: %v", err)
 		return
 	}
-	bytes, _ := json.Marshal(map[string]interface{}{"type": "group_updated", "group_id": groupID})
+	frame := map[string]interface{}{"type": "group_updated", "group_id": groupID}
+	if membersChanged {
+		frame["members_changed"] = true
+	}
+	bytes, _ := json.Marshal(frame)
 	h.sendToUsers(members, "", bytes)
 }
 
@@ -574,6 +585,13 @@ func (c *WSClient) ReadPump() {
 				continue
 			}
 
+			// With group encryption required, a plaintext group message is
+			// refused and the sender is told to update.
+			if incoming.GroupID != "" && groupMessageRefused(incoming.Content) {
+				c.trySend(updateRequiredFrame(incoming))
+				continue
+			}
+
 			go func(msg models.WSMessage) {
 				if err := storeChat(context.Background(), msg); err != nil {
 					log.Printf("Async group/direct write failure: %v", err)
@@ -582,7 +600,9 @@ func (c *WSClient) ReadPump() {
 
 			var outboundBytes []byte
 			if incoming.ReplyToMessageID != "" {
-				if q, err := msgRepo.GetMessagePreview(context.Background(), incoming.ReplyToMessageID); err == nil {
+				// An encrypted original can't be previewed: the server can't read
+				// it, and the app shows the quote from its own copy.
+				if q, err := msgRepo.GetMessagePreview(context.Background(), incoming.ReplyToMessageID); err == nil && !models.IsSenderKeyEnvelope(q.Content) {
 					enriched := map[string]interface{}{
 						"type":                incoming.Type,
 						"sender_id":           incoming.SenderID,
