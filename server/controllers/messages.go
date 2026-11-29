@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/commandlinecoding/elephant/server/env"
 	"github.com/commandlinecoding/elephant/server/middlewares"
 	"github.com/commandlinecoding/elephant/server/models"
 	"github.com/commandlinecoding/elephant/server/repository"
@@ -222,6 +223,17 @@ func HandleEditMessage(w http.ResponseWriter, r *http.Request) {
 	if msg.DeletedAt != nil {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Message not found"})
+		return
+	}
+
+	// With group encryption required, an edit of a group message must be
+	// encrypted too, or it would put plaintext where it is refused.
+	if msg.GroupID != "" && env.GroupE2EERequired() && !models.IsSenderKeyEnvelope(content) {
+		writeJSON(w, http.StatusConflict, models.JSONResponse{
+			Success:   false,
+			Error:     "Update Elephant to keep chatting in groups",
+			ErrorCode: "update_required",
+		})
 		return
 	}
 

@@ -1975,6 +1975,14 @@ Replaces the content of a message you sent. Edits are only allowed within **15 m
 { "success": false, "error": "Message not found" }
 ```
 
+#### `409 Conflict`
+
+Only when the server requires end-to-end encrypted groups (`GROUP_E2EE_REQUIRED`) and the message is a group message but the new `content` is not an encrypted envelope (`{"type": 4, ...}`), as for a [group message sent over the WebSocket](#group-messages-must-be-encrypted-when-required):
+
+```json
+{ "success": false, "error": "Update Elephant to keep chatting in groups", "error_code": "update_required" }
+```
+
 ### 5. Mark Direct Messages Read
 
 Marks every unread message that `sender_id` sent to you as read. This is the REST equivalent of the WebSocket `read_receipt`, but the sender is not notified.
