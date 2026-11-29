@@ -26,6 +26,7 @@ import 'package:mobile/pages/settings/appearance.dart';
 import 'package:mobile/pages/settings/help_about.dart';
 import 'package:mobile/pages/settings/notifications.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
+import 'package:mobile/pages/settings/settings_page.dart';
 import 'package:mobile/providers/group_controller_provider.dart';
 import 'package:mobile/services/chat/chat_event_handler.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -155,6 +156,8 @@ void main() {
     'appearance': const AppearanceSettings(),
     'privacy': const PrivacySecuritySettingsPage(),
     'notifications': const NotificationsSettingsPage(),
+    // Inside a Scaffold, as the app hosts it: its search field needs Material.
+    'settings': const Scaffold(body: SettingsPage(embedded: true)),
     'help': const HelpAboutPage(),
     'chat backup': const BackupPage(),
     'chat folders': const ChatFoldersPage(),
