@@ -132,6 +132,8 @@ podman run --name elephant-server \
 To enable Google/GitHub sign-in, also pass the `GOOGLE_*` / `GITHUB_*` variables listed in [Environment Variables](#environment-variables).
 
 > The server speaks plain HTTP/WS. In production, put it behind a TLS-terminating reverse proxy (e.g. Caddy or nginx) that forwards WebSocket upgrades on `/api/ws`.
+>
+> To run the server as a Tor onion service instead, see [`docs/ONION.md`](docs/ONION.md) (a guide, not yet tested end to end).
 
 ## Local Development
 
