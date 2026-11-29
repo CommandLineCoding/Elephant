@@ -135,6 +135,9 @@ class ChatPrivacy extends ChangeNotifier {
     }
   }
 
+  /// How many people have an override.
+  int get count => _byPeer.length;
+
   /// The override for [userId], or null if none is set.
   ChatPrivacyOverride? of(String userId) => _byPeer[userId.toLowerCase()];
 

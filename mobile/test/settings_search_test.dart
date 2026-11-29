@@ -15,7 +15,8 @@ void main() {
 
   Future<void> show(WidgetTester tester) async {
     tester.view.devicePixelRatio = 3;
-    tester.view.physicalSize = const Size(390, 844) * 3;
+    // Tall enough that every group is built, so their order can be checked.
+    tester.view.physicalSize = const Size(390, 2400) * 3;
     addTearDown(tester.view.reset);
     final theme = ThemeProvider();
     await tester.pumpWidget(
