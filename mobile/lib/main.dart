@@ -31,6 +31,7 @@ import 'controllers/call/call_controller.dart';
 import 'pages/call/call_page.dart';
 import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
+import 'services/group_keys_wiring.dart';
 
 /// Lets an incoming call open the call screen from anywhere in the app.
 final appNavigatorKey = GlobalKey<NavigatorState>();
@@ -75,6 +76,20 @@ Future<void> main(List<String> args) async {
     appNavigatorKey.currentState?.push(CallPage.route(callController));
   };
 
+  final groupKeys = createGroupKeys(
+    myId: currentUserId,
+    // A key arrived: a chat that was waiting for it reads again.
+    catchUp: activeChatController.catchUpDirectChat,
+    onKeyAccepted: (groupId, _) {
+      if (activeChatController.currentChatUserId?.toLowerCase() ==
+          groupId.toLowerCase()) {
+        unawaited(activeChatController.openChat(groupId, isGroup: true));
+      }
+    },
+  );
+
+  activeChatController.onKeyMessage = groupKeys.handle;
+
   runApp(
     MultiProvider(
       providers: [
@@ -93,6 +108,7 @@ Future<void> main(List<String> args) async {
               activeChatController: activeChatController,
               currentUserIdProvider: currentUserId,
               onGroupUpdated: groupDetailsController.refreshInfo,
+              groupKeys: groupKeys,
               onStatusChanged: () =>
                   unawaited(Statuses.instance.refresh(currentUserId())),
             ),
