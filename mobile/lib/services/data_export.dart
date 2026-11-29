@@ -48,9 +48,73 @@ abstract class AccountExportApi {
 class ServerAccountExportApi implements AccountExportApi {
   const ServerAccountExportApi();
 
+  /// The most the server sends in one page, so a big account takes the
+  /// fewest requests.
+  static const pageSize = 2000;
+
   @override
-  Future<Map<String, dynamic>> load() async =>
-      ApiService.dataMap((await ApiService().getAccountExport()).data);
+  Future<Map<String, dynamic>> load() {
+    final api = ApiService();
+    return loadAccountExport(
+      first: () async => ApiService.dataMap(
+        (await api.getAccountExport(limit: pageSize)).data,
+      ),
+      page: (after) async => ApiService.dataMap(
+        (await api.getAccountExportMessages(after, limit: pageSize)).data,
+      ),
+    );
+  }
+}
+
+/// The export with every message in it. The server sends the first page of
+/// messages with the export and a `messages_next` cursor for the rest
+/// (GET /api/users/me/export/messages); this follows it until it is null, so
+/// the saved file is whole and says so (`messages_truncated` false).
+///
+/// Pages are rate limited, so a `429` waits for `Retry-After` (2 seconds if
+/// the server doesn't say) and asks again, up to [retries] times in a row. A
+/// cursor that comes back twice is an error rather than a loop.
+Future<Map<String, dynamic>> loadAccountExport({
+  required Future<Map<String, dynamic>> Function() first,
+  required Future<Map<String, dynamic>> Function(String after) page,
+  Future<void> Function(Duration) wait = Future<void>.delayed,
+  int retries = 5,
+}) async {
+  final export = await first();
+  final messages = [...?(export['messages'] as List?)];
+  var next = export['messages_next'] as String?;
+  final seen = <String>{};
+  var tries = 0;
+  while (next != null) {
+    if (!seen.add(next)) {
+      throw StateError('The server sent the same messages_next twice.');
+    }
+    final Map<String, dynamic> body;
+    try {
+      body = await page(next);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 429 || tries >= retries) rethrow;
+      tries++;
+      seen.remove(next);
+      await wait(retryAfter(e.response?.headers.value('retry-after')));
+      continue;
+    }
+    tries = 0;
+    messages.addAll((body['messages'] as List?) ?? const []);
+    next = body['messages_next'] as String?;
+  }
+  export['messages'] = messages;
+  export['messages_next'] = null;
+  export['messages_truncated'] = false;
+  return export;
+}
+
+/// How long a `Retry-After` header asks to wait, in whole seconds. Anything
+/// else (missing, a date, nonsense) waits 2 seconds, the server's page rate.
+Duration retryAfter(String? header) {
+  final seconds = int.tryParse(header?.trim() ?? '');
+  if (seconds == null || seconds < 0) return const Duration(seconds: 2);
+  return Duration(seconds: seconds > 60 ? 60 : seconds);
 }
 
 /// What to tell the person when the account data couldn't be fetched, so

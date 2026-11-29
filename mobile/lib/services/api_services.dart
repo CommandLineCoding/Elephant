@@ -292,7 +292,16 @@ class ApiService {
 
   // --- Export your data ---
 
-  Future<Response> getAccountExport() => _dio.get("/users/me/export");
+  Future<Response> getAccountExport({int? limit}) => _dio.get(
+    "/users/me/export",
+    queryParameters: {if (limit != null) 'limit': limit},
+  );
+
+  Future<Response> getAccountExportMessages(String after, {int? limit}) =>
+      _dio.get(
+        "/users/me/export/messages",
+        queryParameters: {'after': after, if (limit != null) 'limit': limit},
+      );
 
   // --- Signed-in devices ---
 

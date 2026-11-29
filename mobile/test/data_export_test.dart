@@ -404,4 +404,127 @@ void main() {
       expect(text, isNot(contains('online')));
     });
   });
+
+  group('the account file', () {
+    Map<String, dynamic> msg(String id) => {'id': id, 'content': id};
+
+    DioException tooMany([String? retryAfter]) {
+      final options = RequestOptions(path: '/users/me/export/messages');
+      return DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        response: Response(
+          requestOptions: options,
+          statusCode: 429,
+          headers: Headers.fromMap({
+            if (retryAfter != null) 'retry-after': [retryAfter],
+          }),
+        ),
+      );
+    }
+
+    test('follows messages_next until the last page', () async {
+      final asked = <String>[];
+      final export = await loadAccountExport(
+        first: () async => {
+          'profile': {'id': 'me'},
+          'messages': [msg('1'), msg('2')],
+          'messages_next': 'a',
+          'messages_truncated': true,
+        },
+        page: (after) async {
+          asked.add(after);
+          return after == 'a'
+              ? {
+                  'messages': [msg('3')],
+                  'messages_next': 'b',
+                }
+              : {
+                  'messages': [msg('4')],
+                  'messages_next': null,
+                };
+        },
+      );
+      expect(asked, ['a', 'b']);
+      expect(
+        [for (final m in export['messages'] as List) m['id']],
+        ['1', '2', '3', '4'],
+      );
+      expect(export['messages_next'], isNull);
+      expect(export['messages_truncated'], isFalse);
+      expect(export['profile'], {'id': 'me'});
+    });
+
+    test('asks for no page when the first one has them all', () async {
+      final export = await loadAccountExport(
+        first: () async => {
+          'messages': [msg('1')],
+          'messages_next': null,
+          'messages_truncated': false,
+        },
+        page: (_) async => fail('asked for a page'),
+      );
+      expect((export['messages'] as List).length, 1);
+    });
+
+    test('waits for Retry-After on a 429 and asks again', () async {
+      final waits = <Duration>[];
+      var calls = 0;
+      final export = await loadAccountExport(
+        first: () async => {'messages': <dynamic>[], 'messages_next': 'a'},
+        page: (after) async {
+          calls++;
+          if (calls == 1) throw tooMany('3');
+          if (calls == 2) throw tooMany();
+          return {
+            'messages': [msg('1')],
+            'messages_next': null,
+          };
+        },
+        wait: (d) async => waits.add(d),
+      );
+      expect(waits, [const Duration(seconds: 3), const Duration(seconds: 2)]);
+      expect((export['messages'] as List).length, 1);
+    });
+
+    test('gives up after too many 429s in a row', () async {
+      var calls = 0;
+      await expectLater(
+        loadAccountExport(
+          first: () async => {'messages': <dynamic>[], 'messages_next': 'a'},
+          page: (_) async {
+            calls++;
+            throw tooMany('1');
+          },
+          wait: (_) async {},
+          retries: 2,
+        ),
+        throwsA(isA<DioException>()),
+      );
+      expect(calls, 3);
+    });
+
+    test('stops when the server sends the same cursor again', () async {
+      await expectLater(
+        loadAccountExport(
+          first: () async => {'messages': <dynamic>[], 'messages_next': 'a'},
+          page: (_) async => {
+            'messages': [msg('1')],
+            'messages_next': 'a',
+          },
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('Retry-After is read as seconds, with a cap', () {
+      expect(retryAfter('5'), const Duration(seconds: 5));
+      expect(retryAfter(null), const Duration(seconds: 2));
+      expect(
+        retryAfter('Wed, 21 Oct 2026 07:28:00 GMT'),
+        const Duration(seconds: 2),
+      );
+      expect(retryAfter('3600'), const Duration(seconds: 60));
+    });
+  });
 }
