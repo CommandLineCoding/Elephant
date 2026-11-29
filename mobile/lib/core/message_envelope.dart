@@ -7,11 +7,15 @@ import 'message_summary.dart';
 /// Wire format of the `content` field the server relays opaquely:
 /// `{"type": <int>, "ciphertext": "<base64 or text>"}`.
 ///
-/// `type == 0` carries plaintext (used for group messages, which are not
-/// end-to-end encrypted yet). Any other type is a libsignal
-/// `CiphertextMessage` type for direct messages.
+/// `type == 0` carries plaintext (group messages from before group encryption).
+/// `type == 4` is a group message encrypted with the sender's group key. Any
+/// other type is a libsignal `CiphertextMessage` type for direct messages.
 class MessageEnvelope {
   static const int plaintextType = 0;
+
+  /// A group message end-to-end encrypted with the sender's group key (a
+  /// libsignal `SenderKeyMessage`). See docs/GROUP_E2EE.md.
+  static const int senderKeyType = 4;
 
   /// Prefix of local placeholders shown when content can't be decrypted.
   static const String lockedPrefix = '🔒 ';
@@ -22,6 +26,8 @@ class MessageEnvelope {
   const MessageEnvelope(this.type, this.body);
 
   bool get isPlaintext => type == plaintextType;
+
+  bool get isSenderKey => type == senderKeyType;
 
   String encode() => jsonEncode({'type': type, 'ciphertext': body});
 
