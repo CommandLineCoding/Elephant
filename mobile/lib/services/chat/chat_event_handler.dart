@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/core/mention.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/core/message_payload.dart';
+import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/services/group_keys.dart';
 import 'package:mobile/services/signal_service.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
@@ -32,6 +34,13 @@ class ChatEventHandler {
   /// Handles the key messages members send each other for group encryption.
   final GroupKeys? groupKeys;
 
+  /// Keeps our group key in step when members join or leave.
+  final GroupEncryption? groupEncryption;
+
+  /// The server refused a message because it must be encrypted and the group
+  /// can't be yet. Given the message's id and the server's words.
+  final void Function(String messageId, String reason)? onUpdateRequired;
+
   ChatEventHandler({
     required this.inboxController,
     required this.activeChatController,
@@ -39,6 +48,8 @@ class ChatEventHandler {
     this.onGroupUpdated,
     this.onStatusChanged,
     this.groupKeys,
+    this.groupEncryption,
+    this.onUpdateRequired,
     void Function(List<String> messageIds)? acknowledge,
   }) {
     this.acknowledge = acknowledge ?? _ws.sendDelivered;
@@ -132,6 +143,16 @@ class ChatEventHandler {
       case 'group_updated':
         final groupId = _id(data['group_id']);
         if (groupId != null) onGroupUpdated?.call(groupId);
+        // Someone joined or left: our group key has to follow.
+        if (groupId != null && data['members_changed'] == true) {
+          unawaited(_membersChanged(groupId));
+        }
+        break;
+      case 'error':
+        if (data['error_code'] == 'update_required') {
+          final id = data['message_id']?.toString() ?? '';
+          onUpdateRequired?.call(id, data['error']?.toString() ?? '');
+        }
         break;
     }
   }
@@ -259,6 +280,14 @@ class ChatEventHandler {
       activeChatController.applyRemoteEdit(messageId, content, editedAt);
     }
     await inboxController.updatePreviewForEdit(chatId, messageId, content);
+  }
+
+  Future<void> _membersChanged(String groupId) async {
+    try {
+      await groupEncryption?.membersChanged(groupId);
+    } catch (e) {
+      debugPrint("Couldn't update the group key after a membership change: $e");
+    }
   }
 
   Future<void> _handleChat(Map<String, dynamic> data) async {

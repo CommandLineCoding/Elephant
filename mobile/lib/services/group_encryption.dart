@@ -1,0 +1,165 @@
+import 'dart:async';
+
+import 'package:mobile/services/group_keys.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Remembers who we have handed our key for each group to, so we notice when
+/// someone who has it is no longer in the group. Kept across restarts: a
+/// member can be removed while the app is closed.
+abstract class GroupKeyLedger {
+  /// Who holds our current key for [groupId], or null if we never shared it.
+  Future<Set<String>?> recipients(String groupId);
+
+  Future<void> save(String groupId, Set<String> userIds);
+
+  /// Forgets everything, at sign-out.
+  Future<void> clear();
+}
+
+class PrefsGroupKeyLedger implements GroupKeyLedger {
+  static const _prefix = 'group_key_recipients:';
+
+  @override
+  Future<Set<String>?> recipients(String groupId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList('$_prefix${groupId.toLowerCase()}');
+    return raw?.toSet();
+  }
+
+  @override
+  Future<void> save(String groupId, Set<String> userIds) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      '$_prefix${groupId.toLowerCase()}',
+      userIds.toList()..sort(),
+    );
+  }
+
+  @override
+  Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final key in prefs.getKeys().where((k) => k.startsWith(_prefix))) {
+      await prefs.remove(key);
+    }
+  }
+}
+
+/// Whether a group message is encrypted, and keeping our group key in step
+/// with who is in the group. See docs/GROUP_E2EE.md.
+///
+/// A group is encrypted when every member's app supports it; until then its
+/// messages are sent as before, so nobody is cut off by an app that hasn't
+/// updated. Once the server requires encryption, it refuses the rest.
+class GroupEncryption {
+  GroupEncryption({
+    required this.keys,
+    required this.ledger,
+    required this.myId,
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  final GroupKeys keys;
+  final GroupKeyLedger ledger;
+  final String Function() myId;
+  final DateTime Function() _clock;
+
+  /// How long the member list is trusted before it is fetched again.
+  static const Duration memberCacheLife = Duration(seconds: 20);
+
+  final Map<String, ({DateTime at, List<GroupMemberInfo> members})> _cache = {};
+  final Map<String, Future<void>> _busy = {};
+
+  String _id(String s) => s.toLowerCase();
+
+  Future<List<GroupMemberInfo>> _members(
+    String groupId, {
+    bool fresh = false,
+  }) async {
+    final cached = _cache[_id(groupId)];
+    if (!fresh &&
+        cached != null &&
+        _clock().difference(cached.at) < memberCacheLife) {
+      return cached.members;
+    }
+    final members = await keys.membersOf(groupId);
+    _cache[_id(groupId)] = (at: _clock(), members: members);
+    return members;
+  }
+
+  /// The members who don't support encrypted groups yet. We always do.
+  List<GroupMemberInfo> _unsupporting(List<GroupMemberInfo> members) => [
+    for (final m in members)
+      if (_id(m.userId) != _id(myId()) && !m.supportsGroupE2EE) m,
+  ];
+
+  /// Runs [task] after any earlier work on the same group, so a send and a
+  /// membership change never both rotate or share at once.
+  Future<T> _serial<T>(String groupId, Future<T> Function() task) {
+    final key = _id(groupId);
+    final previous = _busy[key] ?? Future<void>.value();
+    final result = previous.then((_) => task());
+    _busy[key] = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Gets the group ready for a message from us and says whether to encrypt
+  /// it. When it is encrypted, everyone who should hold our key does. Throws
+  /// if the members can't be loaded: sending without knowing could put
+  /// plaintext in an encrypted group.
+  Future<bool> prepare(String groupId) => _serial(groupId, () async {
+    final members = await _members(groupId);
+    if (_unsupporting(members).isNotEmpty) return false;
+    await _keepKeyInStep(groupId, members);
+    return true;
+  });
+
+  /// The group's members changed (someone was added, removed, left or joined):
+  /// rotate our key if someone who held it is gone, and hand it to anyone new.
+  Future<void> membersChanged(String groupId) => _serial(groupId, () async {
+    final members = await _members(groupId, fresh: true);
+    if (_unsupporting(members).isNotEmpty) return;
+    // Only a group we already have a key for needs anything: otherwise the
+    // next message we send sets it up.
+    if (await ledger.recipients(groupId) == null) return;
+    await _keepKeyInStep(groupId, members);
+  });
+
+  Future<void> _keepKeyInStep(
+    String groupId,
+    List<GroupMemberInfo> members,
+  ) async {
+    final others = {
+      for (final m in members)
+        if (_id(m.userId) != _id(myId())) _id(m.userId),
+    };
+    var held = await ledger.recipients(groupId);
+    if (held != null && !await keys.crypto.hasOwnKey(groupId)) {
+      held = null; // the key is gone (a reset): hand out a new one
+    }
+
+    if (held == null) {
+      final sent = await keys.shareWith(groupId, others);
+      await ledger.save(groupId, sent.toSet());
+      return;
+    }
+    if (held.difference(others).isNotEmpty) {
+      // Someone who has our key is no longer in the group: they know it, so
+      // make a new one and give it to everyone who remains.
+      await keys.crypto.rotate(groupId);
+      final sent = await keys.shareWith(groupId, others);
+      await ledger.save(groupId, sent.toSet());
+      return;
+    }
+    // Hand it to anyone who joined, and retry anyone it didn't reach before.
+    final missing = others.difference(held);
+    if (missing.isEmpty) return;
+    final sent = await keys.shareWith(groupId, missing);
+    await ledger.save(groupId, {...held, ...sent});
+  }
+
+  /// Forgets what we know, at sign-out.
+  Future<void> reset() async {
+    _cache.clear();
+    await ledger.clear();
+  }
+}

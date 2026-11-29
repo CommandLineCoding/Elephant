@@ -62,8 +62,8 @@ class HelpAboutPage extends StatelessWidget {
                   question: 'Who can read my messages?',
                   answer:
                       'Direct messages are end-to-end encrypted with the Signal Protocol: only you and the '
-                      'person you\'re talking to can read them. Group messages are encrypted in transit, but '
-                      'the server can read them for now.',
+                      'person you\'re talking to can read them. Group messages are end-to-end encrypted too, '
+                      'once everyone in the group has the latest Elephant. Until then the server can read them.',
                 ),
                 _Faq(
                   question:

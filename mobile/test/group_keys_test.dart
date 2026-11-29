@@ -20,6 +20,10 @@ class _Crypto implements GroupKeyCrypto {
   @override
   Future<bool> hasKeyFrom(String groupId, String senderId) =>
       crypto.hasKeyFrom(groupId, senderId);
+  @override
+  Future<bool> hasOwnKey(String groupId) => crypto.hasOwnKey(groupId, me);
+  @override
+  Future<void> rotate(String groupId) => crypto.rotate(groupId, me);
 }
 
 class _Sent {

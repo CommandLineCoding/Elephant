@@ -8,6 +8,9 @@ class GroupDetailsController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
   String? _currentGroupId;
+
+  /// The group whose members [currentGroupMembers] holds.
+  String? get currentGroupId => _currentGroupId;
   List<GroupMember> currentGroupMembers = [];
   bool isLoadingDetails = false;
 

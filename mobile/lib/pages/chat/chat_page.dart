@@ -1258,6 +1258,21 @@ class _ChatPageState extends State<ChatPage> {
         : 'Tap for contact info';
   }
 
+  /// Whether every member of this group has an app that can encrypt its
+  /// messages, or null until the members are loaded.
+  bool? _groupEncrypted(BuildContext context) {
+    final groups = context.watch<GroupDetailsController>();
+    if (groups.currentGroupId?.toLowerCase() !=
+            widget.chatUserId.toLowerCase() ||
+        groups.currentGroupMembers.isEmpty) {
+      return null;
+    }
+    final me = context.read<AuthState>().currentUser?.id.toLowerCase();
+    return groups.currentGroupMembers.every(
+      (m) => m.userId.toLowerCase() == me || m.supportsGroupE2EE,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -1616,7 +1631,12 @@ class _ChatPageState extends State<ChatPage> {
             : SingleChildScrollView(
                 child: Column(
                   children: [
-                    EncryptionNotice(isGroup: widget.isGroup),
+                    EncryptionNotice(
+                      isGroup: widget.isGroup,
+                      groupEncrypted: widget.isGroup
+                          ? _groupEncrypted(context)
+                          : null,
+                    ),
                     const SizedBox(height: 60),
                     EmptyState(
                       icon: widget.isGroup
@@ -1675,7 +1695,12 @@ class _ChatPageState extends State<ChatPage> {
           }
           return chat.hasMoreMessages
               ? const SizedBox(height: 40)
-              : EncryptionNotice(isGroup: widget.isGroup);
+              : EncryptionNotice(
+                  isGroup: widget.isGroup,
+                  groupEncrypted: widget.isGroup
+                      ? _groupEncrypted(context)
+                      : null,
+                );
         }
 
         final i = messages.length - index;

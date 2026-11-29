@@ -12,6 +12,7 @@ import 'package:mobile/core/message_payload.dart';
 import 'package:mobile/core/poll.dart';
 import 'package:mobile/core/shared_contact.dart';
 import 'package:mobile/core/shared_location.dart';
+import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/services/group_keys.dart';
 import 'package:mobile/services/starred_messages.dart';
 import 'package:mobile/services/signal_service.dart';
@@ -151,6 +152,10 @@ class ActiveChatController extends ChangeNotifier {
   /// direct chat's history, so one that arrived while the app was closed is
   /// still acted on.
   Future<void> Function(String senderId, MessagePayload payload)? onKeyMessage;
+
+  /// Decides whether a group message is encrypted, and keeps our group key in
+  /// step with the members. Without it, group messages are sent as plain text.
+  GroupEncryption? groupEncryption;
 
   /// Deletes [message] in the open chat. For [forEveryone] it has to be ours:
   /// it becomes "This message was deleted" for everyone. Otherwise it's only
@@ -767,7 +772,12 @@ class ActiveChatController extends ChangeNotifier {
 
     String securePayload;
     if (isGroup) {
-      securePayload = MessageEnvelope.plain(cleanContent);
+      try {
+        securePayload = await _groupPayload(targetId, cleanContent);
+      } catch (e) {
+        debugPrint("Couldn't prepare a group message: $e");
+        return ("Couldn't check who is in this group. Try again.", null);
+      }
     } else {
       final sessionReady = await SignalService().establishSessionIfNeeded(
         targetId,
@@ -858,6 +868,29 @@ class ActiveChatController extends ChangeNotifier {
     return (null, optimisticMsg);
   }
 
+  /// The server refused a message we sent (a group that needs encryption our
+  /// members' apps can't do yet): forget it, so it isn't kept and retried.
+  Future<void> dropRefusedSend(String messageId) async {
+    activeChat = activeChat.where((m) => m.id != messageId).toList();
+    notifyListeners();
+    try {
+      await DatabaseHelper.instance.removeQueuedAction(messageId);
+      await DatabaseHelper.instance.deleteMessageById(messageId);
+    } catch (e) {
+      debugPrint("Couldn't forget a refused message: $e");
+    }
+  }
+
+  /// [text] as it goes to the group: encrypted with our group key when every
+  /// member's app supports that, as plain text until then.
+  Future<String> _groupPayload(String groupId, String text) async {
+    final encryption = groupEncryption;
+    if (encryption != null && await encryption.prepare(groupId)) {
+      return SignalService().encryptGroup(groupId, _myId, text);
+    }
+    return MessageEnvelope.plain(text);
+  }
+
   /// Edits one of our messages via `PUT /api/messages/{id}`. Returns an error
   /// to show, or null on success. The other side sees the edit on next sync.
   Future<String?> editMessage(Message msg, String newText) async {
@@ -875,7 +908,7 @@ class ActiveChatController extends ChangeNotifier {
     try {
       final String content;
       if (isCurrentChatGroup) {
-        content = MessageEnvelope.plain(text);
+        content = await _groupPayload(targetId, text);
       } else {
         if (!await SignalService().establishSessionIfNeeded(targetId)) {
           return "Couldn't reach this contact's encryption keys.";

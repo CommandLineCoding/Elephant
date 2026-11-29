@@ -6,6 +6,7 @@ import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/services/group_crypto.dart';
+import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/services/sqlite_signal_store.dart';
 import 'package:mobile/services/db_services.dart';
 import 'api_services.dart';
@@ -132,6 +133,9 @@ class SignalService {
         signedPreKey.getKeyPair().publicKey.serialize(),
       ),
       'signature': base64Encode(signedPreKey.signature),
+      // What this app can do, said on every start so the server's copy follows
+      // an update. Group encryption is why members can be added to groups.
+      'features': ['group_e2ee'],
       'one_time_prekeys': oneTime
           .map(
             (k) => {
@@ -186,6 +190,8 @@ class SignalService {
     await DatabaseHelper.instance.wipeSignalState();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_nextPreKeyIdPref);
+    // Who held our group keys goes with the keys.
+    await PrefsGroupKeyLedger().clear();
   }
 
   // --- Sessions ---

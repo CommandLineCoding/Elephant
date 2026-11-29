@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/group_encryption_notice.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/pages/chat/starred_messages_page.dart';
@@ -784,8 +785,10 @@ class _ChatDetailsPageState extends State<ChatDetailsPage> {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: Insets.page + 4),
         child: Text(
-          'Group messages are encrypted in transit (TLS) but are not end-to-end encrypted yet, '
-          'so the server can read them. Use a direct chat for sensitive conversations.',
+          groupEncryptionNotice(
+            members,
+            context.read<AuthState>().currentUser?.id,
+          ),
           style: context.text.bodySmall?.copyWith(
             color: context.colors.onSurfaceVariant,
             height: 1.5,
