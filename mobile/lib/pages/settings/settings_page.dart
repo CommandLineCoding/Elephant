@@ -255,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
         group: 'Chats and data',
         icon: Icons.cloud_upload_outlined,
         title: 'Chat backup',
-        subtitle: 'Save your chats to a file, or restore them',
+        subtitle: 'Save your chats to a file, restore or export them',
         keywords: const ['backup', 'restore', 'export', 'passphrase'],
         onTap: () => _push(context, const BackupPage()),
       ),

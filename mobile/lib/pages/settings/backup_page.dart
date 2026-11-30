@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/controllers/auth_state.dart';
@@ -8,6 +10,7 @@ import 'package:mobile/services/backup_files.dart';
 import 'package:mobile/services/broadcast_lists.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/services/chat_folders.dart';
+import 'package:mobile/services/data_export.dart';
 import 'package:mobile/services/nicknames.dart';
 import 'package:mobile/services/starred_messages.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -34,10 +37,14 @@ Future<void> reloadAfterRestore(BuildContext context) async {
   ]);
 }
 
-/// Save the chats to an encrypted file, or put them back from one.
+/// Save the chats to an encrypted file, or put them back from one. Or export
+/// them, with what the server keeps, as files anyone can read.
 class BackupPage extends StatefulWidget {
   final BackupService? service;
   final BackupFiles files;
+  final DataExporter? exporter;
+  final AccountExportApi accountApi;
+  final ExportSharer sharer;
 
   /// Runs after a restore, to reload what the screens show. The app's own
   /// is [reloadAfterRestore].
@@ -48,6 +55,9 @@ class BackupPage extends StatefulWidget {
     this.service,
     this.files = const PickerBackupFiles(),
     this.onRestored = reloadAfterRestore,
+    this.exporter,
+    this.accountApi = const ServerAccountExportApi(),
+    this.sharer = const SystemExportSharer(),
   });
 
   @override
@@ -56,6 +66,7 @@ class BackupPage extends StatefulWidget {
 
 class _BackupPageState extends State<BackupPage> {
   late final BackupService _service = widget.service ?? BackupService();
+  late final DataExporter _exporter = widget.exporter ?? DataExporter();
   bool _busy = false;
 
   String? get _userId => context.read<AuthState>().currentUser?.id;
@@ -148,6 +159,53 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
+  Future<void> _export() async {
+    final user = context.read<AuthState>().currentUser;
+    if (user == null) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _ExportDialog(),
+    );
+    if (go != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final now = DateTime.now();
+      final chats = await _exporter.create(
+        userId: user.id,
+        userName: user.displayName,
+        now: now,
+      );
+      final files = [chats.html, chats.json];
+      // The chats are worth having even when the server can't be reached.
+      String? problem;
+      try {
+        final account = await widget.accountApi.load();
+        files.add(
+          ExportFile(
+            accountExportFileName(now),
+            'application/json',
+            const JsonEncoder.withIndent('  ').convert(account),
+          ),
+        );
+      } catch (e) {
+        debugPrint("Account export failed: $e");
+        problem = accountExportProblem(e);
+      }
+      await widget.sharer.share(files);
+      if (mounted && problem != null) {
+        showSnack(context, problem, isError: true);
+      }
+    } catch (e) {
+      debugPrint("Export failed: $e");
+      if (mounted) {
+        showSnack(context, 'Couldn\'t export your data.', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight + Insets.lg;
@@ -206,9 +264,54 @@ class _BackupPageState extends State<BackupPage> {
                 label: const Text('Restore from a backup'),
               ),
             ],
+            const SizedBox(height: Insets.xxl),
+            Text('Export your data', style: context.text.titleMedium),
+            const SizedBox(height: Insets.sm),
+            Text(
+              'Makes files you can read and keep: your chats as a web page '
+              'and as JSON, and what the server keeps about your account as '
+              'JSON. They are not encrypted, so anyone who gets them can read '
+              'them. They can\'t be restored; use a backup for that.',
+              style: context.text.bodyMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: Insets.lg),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _export,
+              icon: const Icon(Icons.ios_share_rounded),
+              label: const Text('Export my data'),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Says once more that the files can be read by anyone, before they are made.
+class _ExportDialog extends StatelessWidget {
+  const _ExportDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Export your chats unencrypted?'),
+      content: Text(
+        'The files have your messages as plain text. Anyone who gets them, '
+        'or any app you share them with, can read them.',
+        style: context.text.bodyMedium,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Export'),
+        ),
+      ],
     );
   }
 }
