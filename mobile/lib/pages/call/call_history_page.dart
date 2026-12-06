@@ -120,11 +120,9 @@ class _CallHistoryPageState extends State<CallHistoryPage> {
                   : const SizedBox.shrink();
             }
             return ListView.builder(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                MediaQuery.paddingOf(context).top + kToolbarHeight + Insets.sm,
-                0,
-                Insets.xxl,
+              padding: const EdgeInsets.only(
+                top: Insets.sm,
+                bottom: Insets.xxl,
               ),
               itemCount: calls.length,
               itemBuilder: (context, i) {
