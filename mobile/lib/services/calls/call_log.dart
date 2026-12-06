@@ -130,6 +130,42 @@ class CallLog extends ChangeNotifier {
     }
   }
 
+  /// Every call on this phone, newest first, at most [limit] of them. Reads
+  /// from what [loadAll] has loaded.
+  List<CallLogEntry> recent({int limit = 200}) {
+    final all = [for (final calls in _byChat.values) ...calls]
+      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+    return all.length > limit ? all.sublist(0, limit) : all;
+  }
+
+  /// Loads the calls of every chat, for the list of recent calls.
+  Future<void> loadAll() async {
+    try {
+      final db = await DatabaseHelper.instance.database;
+      final rows = await db.query('call_log', orderBy: 'started_at ASC');
+      _byChat.clear();
+      for (final row in rows) {
+        final entry = CallLogEntry.fromRow(row);
+        _byChat.putIfAbsent(entry.chatId.toLowerCase(), () => []).add(entry);
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint("Couldn't load the call log: $e");
+    }
+  }
+
+  /// Deletes every call from this phone: the list, and each chat's history.
+  Future<void> deleteAll() async {
+    _byChat.clear();
+    notifyListeners();
+    try {
+      final db = await DatabaseHelper.instance.database;
+      await db.delete('call_log');
+    } catch (e) {
+      debugPrint("Couldn't clear the call log: $e");
+    }
+  }
+
   Future<void> add(CallLogEntry entry) async {
     final id = entry.chatId.toLowerCase();
     _byChat[id] = [...entriesFor(id).where((e) => e.id != entry.id), entry]

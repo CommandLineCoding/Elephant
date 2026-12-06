@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/pages/call/call_history_page.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/core/profile_links.dart';
 import 'package:mobile/pages/chat/starred_messages_page.dart';
@@ -250,6 +251,14 @@ class _SettingsPageState extends State<SettingsPage> {
         subtitle: 'Messages you saved',
         keywords: const ['star', 'saved', 'favourite', 'favorite'],
         onTap: () => _push(context, const StarredMessagesPage()),
+      ),
+      _Entry(
+        group: 'Chats and data',
+        icon: Icons.call_outlined,
+        title: 'Calls',
+        subtitle: 'Recent calls, call back or clear them',
+        keywords: const ['call history', 'missed', 'recent'],
+        onTap: () => _push(context, const CallHistoryPage()),
       ),
       _Entry(
         group: 'Chats and data',
