@@ -27,8 +27,10 @@ import 'package:mobile/pages/settings/help_about.dart';
 import 'package:mobile/pages/settings/notifications.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
 import 'package:mobile/pages/settings/settings_page.dart';
+import 'package:mobile/pages/call/call_history_page.dart';
 import 'package:mobile/pages/settings/privacy_dashboard.dart';
 import 'package:mobile/providers/group_controller_provider.dart';
+import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/services/chat/chat_event_handler.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/themes/theme_provider.dart';
@@ -161,6 +163,7 @@ void main() {
     'settings': const Scaffold(body: SettingsPage(embedded: true)),
     'privacy dashboard': const PrivacyDashboardPage(),
     'privacy checkup': const PrivacyCheckupPage(),
+    'call history': CallHistoryPage(log: _callLog(), loadFromDatabase: false),
     'help': const HelpAboutPage(),
     'chat backup': const BackupPage(),
     'chat folders': const ChatFoldersPage(),
@@ -264,4 +267,26 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+}
+
+/// A few calls, including a missed one, for the call history screen.
+CallLog _callLog() {
+  final now = DateTime.now();
+  return CallLog()..debugSet('u2', [
+    CallLogEntry(
+      id: 'c1',
+      chatId: 'u2',
+      outgoing: true,
+      outcome: CallOutcome.answered,
+      startedAt: now.subtract(const Duration(hours: 1)),
+      duration: const Duration(seconds: 192),
+    ),
+    CallLogEntry(
+      id: 'c2',
+      chatId: 'u2',
+      outgoing: false,
+      outcome: CallOutcome.missed,
+      startedAt: now.subtract(const Duration(days: 1)),
+    ),
+  ]);
 }

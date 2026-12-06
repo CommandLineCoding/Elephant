@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mobile/pages/call/call_history_page.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/services/nicknames.dart';
 import 'package:mobile/services/api_services.dart';
@@ -344,6 +345,13 @@ class _ChatsTabState extends State<_ChatsTab> {
                         builder: (_) => const SelectContactPage(),
                       ),
                     );
+                  } else if (value == 'calls') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CallHistoryPage(),
+                      ),
+                    );
                   }
                 },
                 itemBuilder: (_) => [
@@ -353,6 +361,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                     child: const Text('Mark all as read'),
                   ),
                   const PopupMenuItem(value: 'group', child: Text('New group')),
+                  const PopupMenuItem(value: 'calls', child: Text('Calls')),
                 ],
               ),
             ],
