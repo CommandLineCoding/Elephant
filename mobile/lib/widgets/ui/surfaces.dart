@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/themes/app_themes.dart';
 
 /// A solid raised surface: opaque fill and a one-pixel border. The base
@@ -159,7 +160,7 @@ class PrimaryButton extends StatelessWidget {
     final enabled = onPressed != null && !isLoading;
     final onAccent = context.tokens.onAccent;
     return AnimatedOpacity(
-      duration: const Duration(milliseconds: 150),
+      duration: context.motion(const Duration(milliseconds: 150)),
       opacity: enabled || isLoading ? 1 : 0.45,
       child: Material(
         color: context.colors.primary,

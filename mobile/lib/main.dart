@@ -32,6 +32,7 @@ import 'pages/call/call_page.dart';
 import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
 import 'services/group_encryption.dart';
+import 'services/motion_settings.dart';
 import 'services/group_keys_wiring.dart';
 import 'widgets/ui/feedback.dart';
 
@@ -52,6 +53,7 @@ Future<void> main(List<String> args) async {
   await AppLock.instance.load();
   await PrivacySettings.instance.loadLocal();
   await ChatAppearance.instance.load();
+  await MotionSettings.instance.load();
 
   final themeProvider = ThemeProvider();
   await themeProvider.load();
@@ -147,19 +149,50 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Elephant',
-      navigatorKey: appNavigatorKey,
-      debugShowCheckedModeBanner: false,
-      theme: context.watch<ThemeProvider>().themeData,
-      themeAnimationDuration: const Duration(milliseconds: 350),
-      // Screens without an app bar (sign-in, the home tabs) still need the
-      // status bar to match the theme.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: Theme.of(context).appBarTheme.systemOverlayStyle!,
-        child: AppLockGate(child: child!),
-      ),
-      home: const SessionGateway(),
+    return ListenableBuilder(
+      listenable: MotionSettings.instance,
+      builder: (context, _) {
+        final phoneAsks = WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations;
+        final reduced = MotionSettings.instance.reduced(phoneAsks: phoneAsks);
+        return MaterialApp(
+          title: 'Elephant',
+          navigatorKey: appNavigatorKey,
+          debugShowCheckedModeBanner: false,
+          theme: context.watch<ThemeProvider>().themeData,
+          themeAnimationDuration: reduced
+              ? Duration.zero
+              : const Duration(milliseconds: 350),
+          // Screens without an app bar (sign-in, the home tabs) still need the
+          // status bar to match the theme.
+          builder: (context, child) {
+            final media = MediaQuery.of(context);
+            final theme = Theme.of(context);
+            // With motion reduced, screens appear without sliding, and every
+            // screen can tell through MediaQuery.disableAnimations.
+            return MediaQuery(
+              data: media.copyWith(
+                disableAnimations: MotionSettings.instance.reduced(
+                  phoneAsks: media.disableAnimations,
+                ),
+              ),
+              child: Theme(
+                data: reduced
+                    ? theme.copyWith(pageTransitionsTheme: noMotionTransitions)
+                    : theme,
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: theme.appBarTheme.systemOverlayStyle!,
+                  child: AppLockGate(child: child!),
+                ),
+              ),
+            );
+          },
+          home: const SessionGateway(),
+        );
+      },
     );
   }
 }
@@ -212,7 +245,7 @@ class _SessionGatewayState extends State<SessionGateway> {
     }
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
+      duration: context.motion(const Duration(milliseconds: 400)),
       child: token != null
           ? const AdaptiveShell(key: ValueKey('home'), child: HomePage())
           : const LoginPage(key: ValueKey('login')),

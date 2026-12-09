@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:mobile/core/chat_markdown.dart';
 import 'package:mobile/core/links.dart';
@@ -86,7 +87,9 @@ class ChatHeader extends StatelessWidget implements PreferredSizeWidget {
                         style: context.text.titleMedium,
                       ),
                       AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
+                        duration: context.motion(
+                          const Duration(milliseconds: 200),
+                        ),
                         child: Text(
                           subtitle,
                           key: ValueKey(subtitle),
@@ -189,7 +192,7 @@ class ChatBubble extends StatelessWidget {
     final showGroupAvatar = isGroup && !isMe;
 
     final bubble = AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
+      duration: context.motion(const Duration(milliseconds: 300)),
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.76,
       ),
@@ -590,7 +593,18 @@ class _TypingIndicatorState extends State<TypingIndicator>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
-  )..repeat();
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The dots bounce, unless motion is reduced: then they stay still.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -827,7 +841,7 @@ class _ChatComposerState extends State<ChatComposer> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: context.motion(const Duration(milliseconds: 220)),
             curve: Curves.easeOutCubic,
             child: widget.banner ?? const SizedBox(width: double.infinity),
           ),
@@ -918,7 +932,7 @@ class _ChatComposerState extends State<ChatComposer> {
                 ),
                 const SizedBox(width: Insets.sm),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
+                  duration: context.motion(const Duration(milliseconds: 150)),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: canSend

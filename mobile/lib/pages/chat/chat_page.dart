@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -1551,7 +1552,9 @@ class _ChatPageState extends State<ChatPage> {
                       excluding: !_showScrollDown,
                       child: AnimatedScale(
                         scale: _showScrollDown ? 1 : 0,
-                        duration: const Duration(milliseconds: 220),
+                        duration: context.motion(
+                          const Duration(milliseconds: 220),
+                        ),
                         curve: Curves.easeOutBack,
                         child: Panel(
                           borderRadius: BorderRadius.circular(99),
@@ -1674,7 +1677,7 @@ class _ChatPageState extends State<ChatPage> {
       itemBuilder: (context, index) {
         if (index == 0) {
           return AnimatedSize(
-            duration: const Duration(milliseconds: 200),
+            duration: context.motion(const Duration(milliseconds: 200)),
             child: chat.isPeerTyping
                 ? const TypingIndicator()
                 : const SizedBox(height: 0, width: double.infinity),
@@ -1911,6 +1914,13 @@ class _SwipeToReplyState extends State<_SwipeToReply>
   double _offset = 0;
   bool _armed = false;
   static const double _threshold = 56;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // With motion reduced the bubble snaps back at once.
+    _controller.duration = context.motion(const Duration(milliseconds: 220));
+  }
 
   @override
   void dispose() {
