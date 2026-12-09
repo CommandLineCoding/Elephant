@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/pages/call/call_history_page.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/services/nicknames.dart';
@@ -630,7 +631,7 @@ class _ConnectionBanner extends StatelessWidget {
     final color = isOffline ? context.colors.error : context.tokens.warning;
 
     return AnimatedSize(
-      duration: const Duration(milliseconds: 250),
+      duration: context.motion(const Duration(milliseconds: 250)),
       curve: Curves.easeOutCubic,
       child: !visible
           ? const SizedBox(width: double.infinity)
@@ -705,7 +706,7 @@ class _ComposeButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
+        duration: context.motion(const Duration(milliseconds: 180)),
         child: Icon(icon, key: ValueKey(icon), size: 24),
       ),
     );

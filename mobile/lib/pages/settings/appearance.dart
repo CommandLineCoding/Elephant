@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/pages/settings/chat_wallpaper.dart';
 import 'package:mobile/services/chat_appearance.dart';
@@ -37,6 +38,29 @@ class AppearanceSettings extends StatelessWidget {
       ),
     );
     if (chosen != null) await ChatAppearance.instance.setTextSize(chosen);
+  }
+
+  Future<void> _chooseMotion(BuildContext context) async {
+    final chosen = await showDialog<ReduceMotion>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Reduce motion'),
+        children: [
+          for (final choice in ReduceMotion.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(dialogContext, choice),
+              child: Row(
+                children: [
+                  Expanded(child: Text(choice.label)),
+                  if (choice == MotionSettings.instance.choice)
+                    const Icon(Icons.check_rounded),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) await MotionSettings.instance.set(chosen);
   }
 
   @override
@@ -94,6 +118,25 @@ class AppearanceSettings extends StatelessWidget {
                     title: 'Message text size',
                     subtitle: ChatAppearance.instance.textSize.label,
                     onTap: () => _chooseTextSize(context),
+                  ),
+                ],
+              ),
+            ),
+            const SectionLabel('Accessibility'),
+            ListenableBuilder(
+              listenable: MotionSettings.instance,
+              builder: (context, _) => Section(
+                children: [
+                  ElephantTile(
+                    icon: Icons.animation_rounded,
+                    title: 'Reduce motion',
+                    subtitle: switch (MotionSettings.instance.choice) {
+                      ReduceMotion.system =>
+                        'Follows your phone\'s "Remove animations" setting',
+                      ReduceMotion.on => 'Screens appear without moving',
+                      ReduceMotion.off => 'Animations are always on',
+                    },
+                    onTap: () => _chooseMotion(context),
                   ),
                 ],
               ),
@@ -186,7 +229,7 @@ class _ThemeCard extends StatelessWidget {
         context.read<ThemeProvider>().setTheme(type);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: context.motion(const Duration(milliseconds: 250)),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(Radii.xl),
           border: Border.all(
@@ -274,7 +317,9 @@ class _ThemeCard extends StatelessWidget {
                         ),
                         AnimatedScale(
                           scale: selected ? 1 : 0,
-                          duration: const Duration(milliseconds: 220),
+                          duration: context.motion(
+                            const Duration(milliseconds: 220),
+                          ),
                           curve: Curves.easeOutBack,
                           child: Container(
                             padding: const EdgeInsets.all(3),

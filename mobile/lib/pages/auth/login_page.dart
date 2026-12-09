@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/widgets/two_factor_step.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -157,7 +158,7 @@ class _LoginPageState extends State<LoginPage> {
             _ModeTabs(isRegister: registering, onChanged: _setMode),
           const SizedBox(height: Insets.xl),
           AnimatedSize(
-            duration: const Duration(milliseconds: 220),
+            duration: context.motion(const Duration(milliseconds: 220)),
             curve: Curves.easeOutCubic,
             child: auth.errorMessage == null
                 ? const SizedBox(width: double.infinity)
@@ -195,7 +196,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 240),
+            duration: context.motion(const Duration(milliseconds: 240)),
             curve: Curves.easeOutCubic,
             child: registering
                 ? Padding(
@@ -345,7 +346,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: context.motion(const Duration(milliseconds: 200)),
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topLeft,
         children: [...previous, ?current],
@@ -461,7 +462,7 @@ class _ModeTabs extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: context.motion(const Duration(milliseconds: 180)),
         padding: const EdgeInsets.symmetric(vertical: Insets.md),
         decoration: BoxDecoration(
           border: Border(

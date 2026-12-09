@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/models/broadcast_list.dart';
@@ -133,7 +134,7 @@ class _SelectContactPageState extends State<SelectContactPage> {
       ),
       floatingActionButton: AnimatedScale(
         scale: _selected.isEmpty ? 0 : 1,
-        duration: const Duration(milliseconds: 220),
+        duration: context.motion(const Duration(milliseconds: 220)),
         curve: Curves.easeOutBack,
         child: FloatingActionButton.extended(
           onPressed: _selected.isEmpty ? null : _next,
@@ -151,7 +152,7 @@ class _SelectContactPageState extends State<SelectContactPage> {
                   Insets.md,
             ),
             AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              duration: context.motion(const Duration(milliseconds: 220)),
               curve: Curves.easeOutCubic,
               child: _selected.isEmpty
                   ? const SizedBox(width: double.infinity)

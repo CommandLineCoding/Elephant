@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-enum ThemeType { frost, aura, onyx, nebula }
+// New themes go at the end: the chosen theme is saved by its position.
+enum ThemeType { frost, aura, onyx, nebula, contrast }
 
 /// Raw colors for one Elephant theme. Every screen reads these through
 /// [ThemeData.colorScheme] and the [ElephantTokens] extension, never directly.
@@ -182,6 +183,22 @@ class AppThemes {
     incomingBubble: Color(0xFF1D2029),
   );
 
+  /// For people who need the most contrast: white on black, a yellow accent
+  /// and white outlines, so every edge can be seen.
+  static const ElephantPalette contrastPalette = ElephantPalette(
+    name: 'High contrast',
+    tagline: 'Black, white and yellow',
+    brightness: Brightness.dark,
+    background: Color(0xFF000000),
+    surface: Color(0xFF0A0A0A),
+    accent: Color(0xFFFFD60A),
+    onAccent: Color(0xFF000000),
+    text: Color(0xFFFFFFFF),
+    muted: Color(0xFFD6D6D6),
+    outline: Color(0xFFFFFFFF),
+    incomingBubble: Color(0xFF1A1A1A),
+  );
+
   static ElephantPalette paletteOf(ThemeType type) {
     switch (type) {
       case ThemeType.frost:
@@ -192,6 +209,8 @@ class AppThemes {
         return onyxPalette;
       case ThemeType.nebula:
         return nebulaPalette;
+      case ThemeType.contrast:
+        return contrastPalette;
     }
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/themes/app_themes.dart';
 
 /// Monogram avatar in a flat colour derived from the user or group ID, so the
@@ -98,7 +99,7 @@ class ElephantAvatar extends StatelessWidget {
               bottom: isGroup ? -2 : 0,
               child: AnimatedScale(
                 scale: isOnline! ? 1 : 0,
-                duration: const Duration(milliseconds: 250),
+                duration: context.motion(const Duration(milliseconds: 250)),
                 curve: Curves.easeOutBack,
                 child: Container(
                   width: size * 0.28,
@@ -119,7 +120,7 @@ class ElephantAvatar extends StatelessWidget {
             bottom: -3,
             child: AnimatedScale(
               scale: showSelected ? 1 : 0,
-              duration: const Duration(milliseconds: 220),
+              duration: context.motion(const Duration(milliseconds: 220)),
               curve: Curves.easeOutBack,
               child: Container(
                 padding: const EdgeInsets.all(2),
