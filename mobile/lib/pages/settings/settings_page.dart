@@ -230,6 +230,8 @@ class _SettingsPageState extends State<SettingsPage> {
           'devices',
           'sessions',
           'app lock',
+          'panic wipe',
+          'wipe',
           'block',
           'report',
           'groups',

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/core/link_preview.dart';
+import 'package:mobile/pages/settings/accounts.dart' show panicWipe;
 import 'package:mobile/pages/settings/blocked_users.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/app_lock.dart';
+import 'package:mobile/services/panic_wipe.dart';
 import 'package:mobile/services/privacy_settings.dart';
 import 'package:mobile/services/screen_security.dart';
 import 'package:mobile/services/signal_service.dart';
@@ -104,6 +106,22 @@ class _PrivacySecuritySettingsPageState
       ),
     );
     if (chosen != null) await AppLock.instance.setLockAfter(chosen);
+  }
+
+  Future<void> _wipeNow() async {
+    if (PanicWipe.instance.askFirst) {
+      final confirmed = await confirmAction(
+        context,
+        title: 'Wipe this phone?',
+        message:
+            'This erases your chats and encryption keys on this phone and '
+            'signs you out. It can\'t be undone.',
+        confirmLabel: 'Wipe',
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
+    await panicWipe(context);
   }
 
   Future<void> _resetSessions() async {
@@ -293,6 +311,65 @@ class _PrivacySecuritySettingsPageState
                   ),
                 ),
               ],
+            ),
+            const SectionLabel('In an emergency'),
+            ListenableBuilder(
+              listenable: PanicWipe.instance,
+              builder: (context, _) {
+                final panic = PanicWipe.instance;
+                return Section(
+                  children: [
+                    ElephantTile(
+                      icon: Icons.delete_forever_outlined,
+                      title: 'Panic wipe',
+                      subtitle: panic.enabled
+                          ? 'Wipe now erases the chats and keys on this phone '
+                                'and signs you out. With app lock on, holding '
+                                'Unlock on the lock screen does the same.'
+                          : 'Erase the chats and keys on this phone in one '
+                                'step.',
+                      showChevron: false,
+                      trailing: Switch(
+                        value: panic.enabled,
+                        onChanged: panic.setEnabled,
+                      ),
+                    ),
+                    if (panic.enabled) ...[
+                      ElephantTile(
+                        icon: Icons.help_outline_rounded,
+                        title: 'Ask before wiping',
+                        subtitle: panic.askFirst
+                            ? 'You confirm before anything is erased.'
+                            : 'The wipe starts right away, with no question.',
+                        showChevron: false,
+                        trailing: Switch(
+                          value: panic.askFirst,
+                          onChanged: panic.setAskFirst,
+                        ),
+                      ),
+                      ElephantTile(
+                        icon: Icons.devices_outlined,
+                        title: 'Also sign out my other devices',
+                        subtitle:
+                            'Skipped if this phone can\'t reach the server. '
+                            'This phone is erased either way.',
+                        showChevron: false,
+                        trailing: Switch(
+                          value: panic.otherDevices,
+                          onChanged: panic.setOtherDevices,
+                        ),
+                      ),
+                      ElephantTile(
+                        icon: Icons.delete_forever_rounded,
+                        title: 'Wipe now',
+                        subtitle: 'Erase the chats and keys on this phone.',
+                        destructive: true,
+                        onTap: panic.wiping ? null : _wipeNow,
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
             const SectionLabel('Who can see you'),
             ListenableBuilder(

@@ -517,13 +517,19 @@ class AuthState extends ChangeNotifier {
         fallback: "Couldn't delete your account.",
       );
     }
-    await SignalService().wipeLocalKeys();
-    await DatabaseHelper.instance.wipeChatData();
-    await _storage.delete(key: "last_user_id");
+    await eraseThisDevice();
     // The server removed the endpoint with the account. Forget it here, so
     // signing out doesn't try to remove it with a token that's now invalid.
     await PushPrefs.setEndpoint(null);
     return null;
+  }
+
+  /// Erases this device's keys and chat cache, and forgets who signed in
+  /// last. The caller then signs out as usual.
+  Future<void> eraseThisDevice() async {
+    await SignalService().wipeLocalKeys();
+    await DatabaseHelper.instance.wipeChatData();
+    await _storage.delete(key: "last_user_id");
   }
 
   void logoutSilently() {
