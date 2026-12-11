@@ -66,18 +66,6 @@ func (g *groupCall) has(userID string) bool {
 	return false
 }
 
-// others returns the participants except userID.
-func (g *groupCall) others(userID string) []string {
-	id := strings.ToLower(userID)
-	out := []string{}
-	for _, p := range g.participants {
-		if p != id {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 type groupCallTable struct {
 	mu      sync.Mutex
 	byID    map[string]*groupCall
