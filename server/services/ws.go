@@ -336,6 +336,7 @@ func (h *WSHub) Run() {
 			}
 			// A call may be waiting for them (their app was woken by a push).
 			go calls.connected(client.UserID)
+			go groupCalls.connected(client.UserID)
 
 		case client := <-h.Unregister:
 			uid := strings.ToLower(client.UserID)
@@ -354,6 +355,7 @@ func (h *WSHub) Run() {
 			if current {
 				go h.broadcastStatus(client.UserID, false)
 				go calls.dropped(client.UserID)
+				go groupCalls.dropped(client.UserID)
 			}
 		}
 	}
