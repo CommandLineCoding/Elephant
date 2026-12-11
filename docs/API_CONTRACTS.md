@@ -101,6 +101,8 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | DELETE | [/api/users/me/sessions](#11-signed-in-devices) | Yes | Sign out every device but this one |
 | GET | [/api/calls/ice-servers](#ice-servers) | Yes | STUN/TURN servers and credentials for a call (rate limited) |
 | GET | [/api/calls/pending](#pending-call) | Yes | The call ringing for you, after a push woke the app (rate limited) |
+| POST | [/api/calls/{id}/decline](#decline-a-call) | Yes | Turn down a ringing call without a WebSocket (rate limited) |
+| GET | [/api/calls/missed](#missed-calls) | Yes | Calls you missed while your app was closed, until it next connects (rate limited) |
 | GET | [/api/ws?token=](#1-connect-to-websocket) | Yes (query) | WebSocket upgrade endpoint |
 | WS | [Client → Server](#2-client-to-server-messages) | — | Events the client sends |
 | WS | [Server → Client](#3-server-to-client-messages) | — | Events the server pushes |
@@ -1301,6 +1303,56 @@ With no call ringing for you, `data` is absent:
 { "success": true }
 ```
 
+If a call rings for you while your app is closed and then **ends before the app connects** (it rang out, or the caller hung up or dropped), the server sends one more ping. The app asks this endpoint again, finds nothing pending, and stops ringing. It can then ask [Missed calls](#missed-calls).
+
+### Decline a Call
+
+Turns down the call ringing for you, for an app that has no WebSocket: the **Decline** button on the call notification uses it while the app is closed. The caller is told, as for any decline, with `call_hangup` and `reason: "declined"`.
+
+- **URL:** `/api/calls/{id}/decline`
+- **Method:** `POST`
+- **Authentication Required:** `YES`
+- **Rate limit:** a burst of 10, then one every 2 seconds.
+
+#### `200 OK`
+
+```json
+{ "success": true, "data": { "declined": true } }
+```
+
+`declined` is `false` when there was nothing to decline: no such call, it already ended or was answered, or it isn't a call to you. That is not an error, because the call may have ended a moment before the button was tapped. A call from someone who has blocked you or whom you have blocked can't be declined this way.
+
+#### `400 Bad Request`
+
+The call ID is empty or longer than 64 characters.
+
+### Missed Calls
+
+The calls you missed while your app was closed and that haven't yet been reported on a WebSocket (as `call_missed`), oldest first. The app uses it to show a "Missed call" notification. It does not remove them: they leave the list when your app next connects.
+
+- **URL:** `/api/calls/missed`
+- **Method:** `GET`
+- **Authentication Required:** `YES`
+- **Rate limit:** a burst of 10, then one every 2 seconds.
+
+#### `200 OK`
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "call_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      "caller_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "caller_display_name": "Ava",
+      "at": "2026-11-17T10:37:12Z"
+    }
+  ]
+}
+```
+
+`data` is `[]` when there are none. They are kept in memory, at most 20 per person for 24 hours, and lost if the server restarts.
+
 ---
 
 ## WebSocket Endpoints
@@ -1725,7 +1777,7 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
   { "type": "call_missed", "call_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", "sender_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "at": "2026-11-17T10:37:12Z" }
   ```
 
-  Missed calls are kept in memory, at most 20 per person for 24 hours. Waiting calls and missed calls are lost if the server restarts.
+  Missed calls are kept in memory, at most 20 per person for 24 hours. Waiting calls and missed calls are lost if the server restarts. A closed app can read them earlier with [`GET /api/calls/missed`](#missed-calls), and the server pings it once more when the call ends so it can stop ringing.
 
 ---
 

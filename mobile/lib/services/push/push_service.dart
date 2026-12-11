@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'dart:ui' show DartPluginRegistrant;
+
 import 'package:flutter/widgets.dart';
+import 'package:mobile/core/constants.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/auth_service.dart';
 import 'package:mobile/services/db_services.dart';
 import 'package:mobile/services/nicknames.dart';
+import 'package:mobile/services/push/call_notifications.dart';
 import 'package:mobile/services/push/push_notifier.dart';
 import 'package:mobile/services/push/push_prefs.dart';
 import 'package:unifiedpush/unifiedpush.dart';
@@ -73,7 +77,10 @@ class PushService with WidgetsBindingObserver {
   Future<void> init(List<String> args) async {
     _background = args.contains(backgroundArg);
 
-    await _notifier.init(onTap: _onNotificationTap);
+    await _notifier.init(
+      onTap: _onNotificationTap,
+      onBackgroundTap: notificationBackgroundResponse,
+    );
     await UnifiedPush.initialize(
       onNewEndpoint: _onNewEndpoint,
       onRegistrationFailed: _onRegistrationFailed,
@@ -86,6 +93,10 @@ class PushService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     final launchedFrom = await _notifier.launchChatId();
     if (launchedFrom != null) chatToOpen.value = launchedFrom;
+    // "Answer" on the call notification started the app: answer once the call
+    // has arrived.
+    final toAnswer = await _notifier.launchAnswerCallId();
+    if (toAnswer != null) AnswerRequest.instance.request(toAnswer);
     unawaited(_restoreRegistration());
   }
 
@@ -245,7 +256,13 @@ class PushService with WidgetsBindingObserver {
     _checkingCall = true;
     try {
       final call = await ApiService().pendingCall();
-      if (call == null) return;
+      if (call == null) {
+        // Nothing is ringing: if a call was, it ended before the app got
+        // here. Stop the ringing, and say if it was missed.
+        await _notifier.cancelCall();
+        await _notifyAboutMissedCalls();
+        return;
+      }
       await _notifier.showIncomingCall(
         call.id,
         call.callerName,
@@ -256,6 +273,34 @@ class PushService with WidgetsBindingObserver {
     } finally {
       _checkingCall = false;
     }
+  }
+
+  /// A "Missed voice call" notification for each call that rang out or was
+  /// given up while the app was closed, once each.
+  Future<void> _notifyAboutMissedCalls() async {
+    final due = missedCallsToNotify(
+      await ApiService().missedCalls(),
+      await PushPrefs.notifiedMissedCalls(),
+    );
+    if (due.isEmpty) return;
+    final showName = await PushPrefs.showNames();
+    // Notifications use the names the person gave their contacts.
+    await Nicknames.instance.load();
+    for (final call in due) {
+      await _notifier.showMissedCall(
+        MissedCallNotice(
+          id: call.id,
+          callerId: call.callerId,
+          callerName: Nicknames.instance.nameFor(
+            call.callerId,
+            call.callerName,
+          ),
+          at: call.at,
+        ),
+        showName: showName,
+      );
+    }
+    await PushPrefs.addNotifiedMissedCalls([for (final c in due) c.id]);
   }
 
   Future<void> _notifyAboutUnread() async {
@@ -320,8 +365,29 @@ class PushService with WidgetsBindingObserver {
   }
 
   void _onNotificationTap(NotificationResponse response) {
+    if (response.actionId == answerCallAction) {
+      final callId = callIdFromPayload(response.payload);
+      if (callId != null) AnswerRequest.instance.request(callId);
+      return;
+    }
+    if (response.actionId == declineCallAction) {
+      unawaited(_declineFrom(response));
+      return;
+    }
     final id = chatIdFromPayload(response.payload);
     if (id != null) chatToOpen.value = id;
+  }
+
+  Future<void> _declineFrom(NotificationResponse response) async {
+    try {
+      await handleCallAction(
+        actionId: response.actionId,
+        payload: response.payload,
+        decline: ApiService().declineCall,
+      );
+    } catch (e) {
+      debugPrint("Couldn't decline the call: $e");
+    }
   }
 
   Future<void> _removeFromServer() async {
@@ -338,5 +404,26 @@ class PushService with WidgetsBindingObserver {
       // Best effort: the server drops endpoints the distributor reports as gone.
       debugPrint('Could not remove the push endpoint from the server: $e');
     }
+  }
+}
+
+/// "Decline" on a call notification while the app isn't open: the plugin runs
+/// this in the background, where nothing has been set up yet, so it sets up
+/// the same things `main` does before it uses the server.
+@pragma('vm:entry-point')
+Future<void> notificationBackgroundResponse(
+  NotificationResponse response,
+) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  try {
+    await Env.init();
+    await handleCallAction(
+      actionId: response.actionId,
+      payload: response.payload,
+      decline: ApiService().declineCall,
+    );
+  } catch (e) {
+    debugPrint("Couldn't decline the call: $e");
   }
 }

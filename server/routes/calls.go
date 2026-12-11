@@ -16,4 +16,6 @@ func CallRoute(router chi.Router) {
 	router.With(limiter.Limit).Get("/ice-servers", controllers.HandleICEServers)
 	// Asked on every push, so it allows more.
 	router.With(pendingLimiter.Limit).Get("/pending", controllers.HandlePendingCall)
+	router.With(pendingLimiter.Limit).Get("/missed", controllers.HandleMissedCalls)
+	router.With(pendingLimiter.Limit).Post("/{id}/decline", controllers.HandleDeclineCall)
 }

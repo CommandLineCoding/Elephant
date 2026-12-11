@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:mobile/services/nicknames.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:mobile/models/inbox_item.dart';
+import 'package:mobile/services/push/call_notifications.dart';
 
 /// The conversations that deserve a notification: they have unread messages
 /// newer than both the last one we notified about and [since], and aren't
@@ -78,12 +79,16 @@ class PushNotifier {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
-  Future<void> init({DidReceiveNotificationResponseCallback? onTap}) async {
+  Future<void> init({
+    DidReceiveNotificationResponseCallback? onTap,
+    DidReceiveBackgroundNotificationResponseCallback? onBackgroundTap,
+  }) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings(_icon),
       ),
       onDidReceiveNotificationResponse: onTap,
+      onDidReceiveBackgroundNotificationResponse: onBackgroundTap,
     );
     await _android?.createNotificationChannel(
       const AndroidNotificationChannel(
@@ -132,6 +137,16 @@ class PushNotifier {
     final details = await _plugin.getNotificationAppLaunchDetails();
     if (details?.didNotificationLaunchApp != true) return null;
     return chatIdFromPayload(details?.notificationResponse?.payload);
+  }
+
+  /// The call the app was started to answer, if "Answer" was tapped on the
+  /// call notification while the app wasn't running.
+  Future<String?> launchAnswerCallId() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details?.didNotificationLaunchApp != true) return null;
+    final response = details?.notificationResponse;
+    if (response?.actionId != answerCallAction) return null;
+    return callIdFromPayload(response?.payload);
   }
 
   Future<void> showChat(InboxItem chat, {required bool showName}) async {
@@ -193,11 +208,64 @@ class PushNotifier {
             // FLAG_INSISTENT: the ringtone repeats until answered or gone.
             additionalFlags: Int32List.fromList([4]),
             visibility: NotificationVisibility.private,
+            actions: const [
+              // Opens the app, which answers as soon as the call has arrived.
+              AndroidNotificationAction(
+                answerCallAction,
+                'Answer',
+                showsUserInterface: true,
+                cancelNotification: true,
+              ),
+              // Turns the call down without opening the app.
+              AndroidNotificationAction(
+                declineCallAction,
+                'Decline',
+                cancelNotification: true,
+              ),
+            ],
           ),
         ),
       );
     } catch (e) {
       debugPrint('Could not show the incoming call: $e');
+    }
+  }
+
+  /// Stops the ringing: the call ended before the app connected.
+  Future<void> cancelCall() async {
+    try {
+      await _plugin.cancel(id: _callNotificationId);
+    } catch (e) {
+      debugPrint('Could not clear the incoming call: $e');
+    }
+  }
+
+  /// "Missed voice call". Tapping it opens the chat with the caller.
+  Future<void> showMissedCall(
+    MissedCallNotice call, {
+    required bool showName,
+  }) async {
+    final text = missedCallText(call.callerName, showName: showName);
+    try {
+      await _plugin.show(
+        id: call.id.hashCode & 0x7fffffff,
+        title: text.title,
+        body: text.body,
+        payload: jsonEncode({'id': call.callerId, 'group': false}),
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            channelId,
+            'Messages',
+            channelDescription: 'Alerts for new messages',
+            importance: Importance.high,
+            priority: Priority.high,
+            category: AndroidNotificationCategory.missedCall,
+            visibility: NotificationVisibility.private,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Could not show a missed call: $e');
     }
   }
 

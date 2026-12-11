@@ -204,6 +204,45 @@ func (t *callTable) tellCallee(cl *call, reason string) {
 		return
 	}
 	missed.add(cl.callee, missedCall{id: cl.id, from: cl.caller, at: time.Now()})
+	// Wake the app once more, so it stops ringing (there is nothing pending
+	// any more) and can say who called. It is the same ping as for a message.
+	if _, wake := pushHooks(); wake != nil {
+		wake(cl.callee)
+	}
+}
+
+// DeclineCall turns down the call ringing for userID without a WebSocket: the
+// app, woken by a push, has no connection, and a Decline button on the call
+// notification uses this. It reports whether a call was declined; only the
+// callee of a call that is still ringing can. The caller is told, as for any
+// decline.
+func DeclineCall(userID, callID string) bool {
+	cl := calls.lookup(callID, userID)
+	if cl == nil || cl.answered || cl.silent || !strings.EqualFold(userID, cl.callee) || !calls.end(cl) {
+		return false
+	}
+	sendCallEvent(cl.caller, "call_hangup", cl.id, userID, "", reasonDeclined)
+	return true
+}
+
+// MissedCallInfo is a call userID didn't answer while their app was closed.
+type MissedCallInfo struct {
+	CallID   string
+	CallerID string
+	At       time.Time
+}
+
+// MissedCallsFor lists the calls userID missed that haven't been reported on a
+// WebSocket yet, oldest first. It doesn't remove them: the app, once it
+// connects, still logs them in the chat.
+func MissedCallsFor(userID string) []MissedCallInfo {
+	missed.mu.Lock()
+	defer missed.mu.Unlock()
+	var out []MissedCallInfo
+	for _, c := range missed.fresh(missed.byUser[strings.ToLower(userID)]) {
+		out = append(out, MissedCallInfo{CallID: c.id, CallerID: c.from, At: c.at})
+	}
+	return out
 }
 
 // deliver sends a waiting offer, and the candidates queued with it, to the

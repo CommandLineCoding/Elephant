@@ -519,3 +519,166 @@ func TestOnlyTheCalleeSeesAPendingCall(t *testing.T) {
 		t.Error("an answered call is still pending")
 	}
 }
+
+func TestTheCalleeCanDeclineWithoutAWebSocket(t *testing.T) {
+	friends(t, "dc-alice", "dc-bob")
+	withPush(t, "dc-bob")
+	alice := connect(t, "dc-alice")
+	offer(alice, t, "d1", "dc-bob", "x")
+	time.Sleep(50 * time.Millisecond)
+	if _, _, ok := PendingCall("dc-bob"); !ok {
+		t.Fatal("the call should be waiting for bob's app")
+	}
+
+	if !DeclineCall("dc-bob", "d1") {
+		t.Fatal("the callee could not decline")
+	}
+	if got := alice.read(t, "call_hangup"); got["reason"] != "declined" || got["sender_id"] != "dc-bob" {
+		t.Errorf("the caller was told %v", got)
+	}
+	if _, _, ok := PendingCall("dc-bob"); ok {
+		t.Error("the call is still pending after it was declined")
+	}
+	if DeclineCall("dc-bob", "d1") {
+		t.Error("a call that is gone was declined again")
+	}
+	// A decline is not a missed call.
+	if m, ok := connect(t, "dc-bob").got("call_missed", 300*time.Millisecond); ok {
+		t.Errorf("a declined call was reported as missed: %v", m)
+	}
+}
+
+func TestOnlyTheCalleeOfARingingCallCanDecline(t *testing.T) {
+	friends(t, "od-alice", "od-bob", "od-carol")
+	withPush(t, "od-bob")
+	alice := connect(t, "od-alice")
+	offer(alice, t, "od1", "od-bob", "x")
+	time.Sleep(50 * time.Millisecond)
+
+	if DeclineCall("od-alice", "od1") {
+		t.Error("the caller declined their own call")
+	}
+	if DeclineCall("od-carol", "od1") {
+		t.Error("a stranger declined someone else's call")
+	}
+	if DeclineCall("od-bob", "no-such-call") {
+		t.Error("an unknown call was declined")
+	}
+	if _, _, ok := PendingCall("od-bob"); !ok {
+		t.Error("the call was ended by someone who could not decline it")
+	}
+	if m, ok := alice.got("call_hangup", 200*time.Millisecond); ok {
+		t.Errorf("the caller was told the call ended: %v", m)
+	}
+}
+
+func TestACallAlreadyAnsweredCannotBeDeclined(t *testing.T) {
+	friends(t, "an-alice", "an-bob")
+	alice := connect(t, "an-alice")
+	bob := connect(t, "an-bob")
+	offer(alice, t, "an1", "an-bob", "x")
+	bob.read(t, "call_offer")
+	bob.send(t, map[string]interface{}{"type": "call_answer", "call_id": "an1", "content": "y"})
+	alice.read(t, "call_answer")
+	if DeclineCall("an-bob", "an1") {
+		t.Error("an answered call was declined")
+	}
+}
+
+func TestDecliningAConnectedCalleesCallWorksToo(t *testing.T) {
+	friends(t, "dn-alice", "dn-bob")
+	alice := connect(t, "dn-alice")
+	bob := connect(t, "dn-bob")
+	offer(alice, t, "dn1", "dn-bob", "x")
+	bob.read(t, "call_offer")
+	if !DeclineCall("dn-bob", "dn1") {
+		t.Fatal("not declined")
+	}
+	if got := alice.read(t, "call_hangup"); got["reason"] != "declined" {
+		t.Errorf("caller was told %v", got)
+	}
+}
+
+func TestABlockedCallersCallCannotBeDeclinedByTheBlocker(t *testing.T) {
+	friends(t, "bl-alice", "bl-bob")
+	setBlocks(t, [2]string{"bl-bob", "bl-alice"})
+	alice := connect(t, "bl-alice")
+	offer(alice, t, "bl1", "bl-bob", "x")
+	time.Sleep(50 * time.Millisecond)
+	if DeclineCall("bl-bob", "bl1") {
+		t.Error("the blocked caller was told their call was declined")
+	}
+	if m, ok := alice.got("call_hangup", 200*time.Millisecond); ok {
+		t.Errorf("the blocked caller learned something: %v", m)
+	}
+}
+
+func TestACallEndingBeforeTheAppConnectsWakesItAgain(t *testing.T) {
+	friends(t, "wk-alice", "wk-bob")
+	pinged := withPush(t, "wk-bob")
+	alice := connect(t, "wk-alice")
+	offer(alice, t, "wk1", "wk-bob", "x")
+	time.Sleep(50 * time.Millisecond)
+	if got := pinged(); len(got) != 1 {
+		t.Fatalf("pings before the call ended: %v", got)
+	}
+
+	alice.send(t, map[string]interface{}{"type": "call_hangup", "call_id": "wk1", "reason": "ended"})
+	time.Sleep(100 * time.Millisecond)
+	if got := pinged(); len(got) != 2 || got[1] != "wk-bob" {
+		t.Errorf("the app was not woken when the call ended: %v", got)
+	}
+}
+
+func TestACallThatRingsOutWakesTheClosedAppToo(t *testing.T) {
+	setCallTimes(t, 150*time.Millisecond, time.Second)
+	friends(t, "ro-alice", "ro-bob")
+	pinged := withPush(t, "ro-bob")
+	alice := connect(t, "ro-alice")
+	offer(alice, t, "ro1", "ro-bob", "x")
+	alice.read(t, "call_hangup")
+	time.Sleep(50 * time.Millisecond)
+	if got := pinged(); len(got) != 2 {
+		t.Errorf("pings: %v, want one for the call and one for it ending", got)
+	}
+}
+
+func TestAConnectedCalleeIsNotPingedWhenTheCallEnds(t *testing.T) {
+	friends(t, "np-alice", "np-bob")
+	pinged := withPush(t, "np-bob")
+	alice := connect(t, "np-alice")
+	bob := connect(t, "np-bob")
+	offer(alice, t, "np1", "np-bob", "x")
+	bob.read(t, "call_offer")
+	alice.send(t, map[string]interface{}{"type": "call_hangup", "call_id": "np1", "reason": "ended"})
+	bob.read(t, "call_hangup")
+	if got := pinged(); len(got) != 0 {
+		t.Errorf("someone who is connected was pinged: %v", got)
+	}
+}
+
+func TestMissedCallsCanBeListedUntilTheAppConnects(t *testing.T) {
+	friends(t, "ml-alice", "ml-bob")
+	withPush(t, "ml-bob")
+	alice := connect(t, "ml-alice")
+	offer(alice, t, "ml1", "ml-bob", "x")
+	time.Sleep(50 * time.Millisecond)
+	alice.send(t, map[string]interface{}{"type": "call_hangup", "call_id": "ml1", "reason": "ended"})
+	time.Sleep(50 * time.Millisecond)
+
+	for i := 0; i < 2; i++ {
+		got := MissedCallsFor("ml-bob")
+		if len(got) != 1 || got[0].CallID != "ml1" || got[0].CallerID != "ml-alice" || got[0].At.IsZero() {
+			t.Fatalf("listing %d: %+v", i, got)
+		}
+	}
+	if got := MissedCallsFor("ml-alice"); len(got) != 0 {
+		t.Errorf("someone else's missed calls were listed: %+v", got)
+	}
+
+	// Connecting reports them on the socket, and they leave the list.
+	connect(t, "ml-bob").read(t, "call_missed")
+	if got := MissedCallsFor("ml-bob"); len(got) != 0 {
+		t.Errorf("still listed after the app connected: %+v", got)
+	}
+}
