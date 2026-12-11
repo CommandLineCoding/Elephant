@@ -1,8 +1,8 @@
 # End-to-end encrypted groups with sender keys
 
-Status: **proposal**, for discussion on #191 before any code (#192, #193). Part of the group E2EE epic, #190.
+Status: **implemented** in #477, #478, #479, #480 and #481. Part of the group E2EE epic, #190. This note was the design (#191); where the build differs, this text says how it works now.
 
-Today a group message is a plaintext envelope (`{"type": 0, ...}`): TLS protects it on the way, but the server can read it. Direct messages are already end-to-end encrypted with the Signal Protocol. This note says how groups get the same, using Signal's **sender keys** (`GroupSessionBuilder` and `GroupCipher` in `libsignal_protocol_dart`, with the `SenderKeyStore` the app already has).
+Before this, a group message was a plaintext envelope (`{"type": 0, ...}`): TLS protected it on the way, but the server could read it. Direct messages are already end-to-end encrypted with the Signal Protocol. This note says how groups get the same, using Signal's **sender keys** (`GroupSessionBuilder` and `GroupCipher` in `libsignal_protocol_dart`, with the `SenderKeyStore` the app already has).
 
 ## How it works, in short
 
@@ -50,12 +50,13 @@ A member must not send a message with a key made before the membership last chan
 
 ## Every group is encrypted, and older apps
 
-There is no plaintext group. From the release that ships this, every group message must be an encrypted sender-key message (type `4`).
+Groups move to encryption in two steps, so nobody is cut off by an app that hasn't updated.
 
-- **The server refuses plaintext group messages** (type `0`) from any app, in any group. The refusal is `409` with `error_code: "update_required"` and the text "Update Elephant to keep chatting in groups", so an old app can say what to do.
-- **Members declare support.** The app says it supports group encryption when it uploads its prekeys (a `features` list with `group_e2ee`), and the server keeps it. A member whose app doesn't support it can't be added (`409`, same error code), so no group ever has a member who can't take part.
-- **Groups stay whole.** When a member's app stops supporting the protocol, the group can't post until they update. Nothing is decrypted for them in the meantime.
-- **Old history is not changed.** Messages sent before the release stay as they are, in plaintext, and the server can still read them. They are not re-encrypted. A new member can't read messages from before they joined.
+1. **The app encrypts when it can.** A group's messages (and its edits, reactions, votes and pins) are encrypted with the sender's key (type `4`) when **every member's app supports it**. Until then they are sent as before (type `0`), so a member on an older app can still read and post. Each member's support is kept by the server (a `features` list with `group_e2ee`, sent with the app's prekeys on every start) and shown in the member list as `group_e2ee`.
+2. **The server can then require it** (`GROUP_E2EE_REQUIRED`, off by default). It refuses plaintext group messages and edits (`409`, `error_code: "update_required"`, "Update Elephant to keep chatting in groups"), refuses to add, let join by link or approve a member whose app doesn't support it (the same `409`), and gives a new member history only from when they joined. A group that still has a member on an older app can't post until that member updates or leaves, since the other apps only send plaintext to it and the server won't take it.
+
+- **Old history is not changed.** Messages sent before a group was encrypted stay plaintext, and the server can still read them. They are not re-encrypted. A new member can't read messages from before they joined.
+- **Turning it on** is a server setting, done once the apps people use support it. It stops older apps posting to groups, so it ships with a release of the app and a note in the release notes.
 
 ## What the app shows
 
@@ -75,8 +76,8 @@ Who is in a group, who sends, when, and how big a message is. The group's name a
 - **Disappearing messages** work as for direct chats: `expires_in` is outside the ciphertext, and the timer setting is itself a message.
 - **Safety numbers** don't change: SKDMs ride sessions that are verified one to one, so a changed identity key stops them like any other message.
 
-## Plan
+## Plan, and what was built
 
 1. **#192 (server):** refuse type `0` group messages, `features` on prekey upload and in the member list, `silent` for members in admins-only groups, `members_changed` on `group_updated`, no quote previews and joined-at history, `409` for adding an unsupporting member. Migration; docs.
 2. **#193 (app):** distribution, `group_key_request`, rotation, the "waiting for the key" state and the notices. Round-trip, rotation, new-member and out-of-order tests, with two members' stores in one test.
-3. **Roll out:** the server and app ship in the same release, because old apps can't post to groups once the server refuses plaintext. Announce it in the release notes.
+3. **Roll out:** the server rules that stop older apps (refusing plaintext, refusing unsupporting members, joined-at history) sit behind `GROUP_E2EE_REQUIRED`, off by default, so shipping the code changes nothing for anyone. The app encrypts as soon as every member supports it. The setting is turned on once the apps people use support it, with a note in the release notes.

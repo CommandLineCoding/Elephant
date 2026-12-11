@@ -78,7 +78,7 @@ lib/
 - On login, if no keys exist on the device yet, the app generates a Signal identity key pair, a signed prekey and 100 one-time prekeys. It uploads the public halves to `/api/e2ee/keys` with `device_id = "main"`.
 - To message a contact for the first time, the app fetches the contact's bundle from `/api/e2ee/bundle/{userId}` and builds a session (X3DH). Later messages use the Double Ratchet.
 - Direct message `content` is sent as `{"type": <signal message type>, "ciphertext": "<base64>"}`.
-- **Group messages are not yet end-to-end encrypted.** They are currently sent as `{"type": 0, "ciphertext": "<plaintext>"}`. Sender Key helpers (`encryptGroupMessage`, `processSenderKeyDistribution`) exist in `SignalService` but aren't wired into sending yet.
+- **Group messages** are encrypted with the sender's group key (Signal sender keys, `{"type": 4, ...}`) once every member's app supports it, and sent as `{"type": 0, ...}` plaintext until then. Each member hands their key to the others in silent direct messages, and makes a new one when someone leaves. See [docs/GROUP_E2EE.md](../docs/GROUP_E2EE.md) and `lib/services/group_crypto.dart`, `group_keys.dart` and `group_encryption.dart`.
 - The **Privacy and security** settings screen can reset all sessions to recover from decryption errors.
 
 See [docs/API_CONTRACTS.md](../docs/API_CONTRACTS.md) for the full server protocol.

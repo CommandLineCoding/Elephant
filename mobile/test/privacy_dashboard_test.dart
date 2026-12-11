@@ -129,13 +129,14 @@ void main() {
       );
     });
 
-    test('is honest about what is not end-to-end encrypted', () {
+    test('says when group messages are end-to-end encrypted', () {
       final messages = privacyDashboardLines(
         settings: settings,
         chatsWithOwnChoices: 0,
         blocked: 0,
       ).firstWhere((l) => l.title == 'Messages');
-      expect(messages.sentence, contains('Group messages are not yet'));
+      expect(messages.sentence, contains('Group messages are too'));
+      expect(messages.sentence, contains('latest Elephant'));
     });
 
     test('counts zero and one without a plural', () {
