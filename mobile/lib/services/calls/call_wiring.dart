@@ -1,4 +1,5 @@
 import '../../controllers/call/call_controller.dart';
+import '../../controllers/call/group_call_controller.dart';
 import '../../controllers/chat/inbox_controller.dart';
 import '../../core/message_envelope.dart';
 import '../api_services.dart';
@@ -7,6 +8,24 @@ import '../ws_service.dart';
 import 'call_log.dart';
 import 'call_media.dart';
 import 'call_sounds.dart';
+
+/// The app's [GroupCallController], on the same WebRTC, WebSocket and Signal.
+GroupCallController createGroupCallController(
+  InboxController inbox, {
+  required String Function() myId,
+}) {
+  return GroupCallController(
+    createMedia: WebRtcCallMedia.new,
+    sounds: CallSounds(),
+    send: WebSocketService().emit,
+    encrypt: _encrypt,
+    decrypt: decryptCallSignal,
+    iceServers: ApiService().iceServers,
+    nameOf: (id) => _nameOf(inbox, id),
+    myId: myId,
+    inOtherCall: () => CallController.instance?.isActive ?? false,
+  );
+}
 
 /// The app's [CallController], on WebRTC, the WebSocket and Signal.
 CallController createCallController(InboxController inbox) {

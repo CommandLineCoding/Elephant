@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'group_call_fakes.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/chat_connection_controller.dart';
@@ -28,6 +30,7 @@ import 'package:mobile/pages/settings/notifications.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
 import 'package:mobile/pages/settings/settings_page.dart';
 import 'package:mobile/pages/call/call_history_page.dart';
+import 'package:mobile/pages/call/group_call_page.dart';
 import 'package:mobile/pages/settings/privacy_dashboard.dart';
 import 'package:mobile/providers/group_controller_provider.dart';
 import 'package:mobile/services/calls/call_log.dart';
@@ -164,6 +167,7 @@ void main() {
     'privacy dashboard': const PrivacyDashboardPage(),
     'privacy checkup': const PrivacyCheckupPage(),
     'call history': CallHistoryPage(log: _callLog(), loadFromDatabase: false),
+    'group call': GroupCallPage(controller: _groupCall()),
     'help': const HelpAboutPage(),
     'chat backup': const BackupPage(),
     'chat folders': const ChatFoldersPage(),
@@ -289,4 +293,15 @@ CallLog _callLog() {
       startedAt: now.subtract(const Duration(days: 1)),
     ),
   ]);
+}
+
+/// A group call in progress, for the group call screen.
+GroupCallController _groupCall() {
+  final call = GroupHarness().call;
+  call.groupName = 'Weekend Trek';
+  call.phase = GroupCallPhase.inCall;
+  call.callId = 'c1';
+  call.peers['p1'] = GroupCallPeer('p1', 'Ava')..link = PeerLink.connected;
+  call.peers['p2'] = GroupCallPeer('p2', 'Ben');
+  return call;
 }
