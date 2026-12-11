@@ -1766,6 +1766,7 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
 
 #### Rules
 
+- **Voice or video:** the server doesn't know which. A video call's offer simply has a video section in its (encrypted) SDP, which only the callee's app reads. The server relays the same messages either way, and a [pending call](#pending-call) or a missed call doesn't say whether it had video.
 - You can only call people you share a chat or a group with.
 - One call per person at a time. Calling someone who's in a call gets `call_busy`.
 - If the callee has [blocked](#7-block-a-user) the caller, the call isn't delivered and ends with `timeout` after 60 seconds, as if nobody answered. The caller isn't told about the block.

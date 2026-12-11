@@ -72,15 +72,60 @@ String audioOutputId(AudioOutputKind kind) => switch (kind) {
   AudioOutputKind.wired => 'wired-headset',
 };
 
-/// The audio side of a call. [CallController] drives it; tests use a fake.
+/// Whether an SDP offer or answer (as JSON, or the SDP itself) includes video.
+/// A video section with port 0 is one that was turned down.
+bool sdpHasVideo(String description) {
+  var sdp = description;
+  try {
+    final decoded = jsonDecode(description);
+    if (decoded is Map && decoded['sdp'] is String) {
+      sdp = decoded['sdp'] as String;
+    }
+  } catch (_) {
+    // Not JSON: it may be the SDP itself.
+  }
+  return RegExp(r'^m=video [1-9]', multiLine: true).hasMatch(sdp);
+}
+
+/// The pictures of a video call, for the call screen to draw.
+class VideoFeeds {
+  /// What our camera sees.
+  final RTCVideoRenderer local;
+
+  /// What the other person's camera sends.
+  final RTCVideoRenderer remote;
+
+  const VideoFeeds(this.local, this.remote);
+}
+
+/// The audio and video side of a call. [CallController] drives it; tests use
+/// a fake.
 abstract class CallMedia {
-  /// Opens the microphone and prepares a connection. Throws if the
-  /// microphone can't be used (e.g. permission denied).
+  /// Opens the microphone, and the camera for a video call, and prepares a
+  /// connection. Throws if the microphone can't be used (e.g. permission
+  /// denied). If only the camera can't be opened, the call goes on without it
+  /// and [hasCamera] is false.
   Future<void> open({
     required List<Map<String, dynamic>> iceServers,
     required void Function(String candidate) onCandidate,
     required void Function(MediaState state) onState,
+    bool video = false,
   });
+
+  /// Whether our camera is open and being sent.
+  bool get hasCamera;
+
+  /// Turns our camera's picture on or off. The call goes on either way.
+  Future<void> setCamera(bool on);
+
+  /// Switches between the front and the back camera.
+  Future<void> flipCamera();
+
+  /// Whether the front camera is the one in use.
+  bool get frontCamera;
+
+  /// The pictures to draw, for a video call; null for a voice call.
+  VideoFeeds? get feeds;
 
   /// The SDP offer, as JSON.
   Future<String> createOffer();
@@ -111,31 +156,54 @@ abstract class CallMedia {
 class WebRtcCallMedia implements CallMedia {
   RTCPeerConnection? _pc;
   MediaStream? _mic;
+  VideoFeeds? _feeds;
+  bool _wantsVideo = false;
+  bool _front = true;
+
+  /// A modest picture: it goes over mobile data, and a TURN relay carries
+  /// about 1 GB an hour of video.
+  static const _camera = {
+    'facingMode': 'user',
+    'width': {'ideal': 640},
+    'height': {'ideal': 480},
+    'frameRate': {'ideal': 24, 'max': 30},
+  };
+
+  static const _microphone = {
+    'echoCancellation': true,
+    'noiseSuppression': true,
+    'autoGainControl': true,
+  };
+
+  @override
+  bool get hasCamera => _mic?.getVideoTracks().isNotEmpty ?? false;
+
+  @override
+  bool get frontCamera => _front;
+
+  @override
+  VideoFeeds? get feeds => _feeds;
 
   @override
   Future<void> open({
     required List<Map<String, dynamic>> iceServers,
     required void Function(String candidate) onCandidate,
     required void Function(MediaState state) onState,
+    bool video = false,
   }) async {
+    _wantsVideo = video;
     // Before the microphone opens, so Android can offer the headset.
     await BluetoothAccess.instance.askIfUseful();
-    _mic = await navigator.mediaDevices.getUserMedia({
-      'audio': {
-        'echoCancellation': true,
-        'noiseSuppression': true,
-        'autoGainControl': true,
-      },
-      'video': false,
-    });
+    _mic = await _openDevices(video);
     final pc = await createPeerConnection({
       'iceServers': iceServers,
       'sdpSemantics': 'unified-plan',
     });
     _pc = pc;
-    for (final track in _mic!.getAudioTracks()) {
+    for (final track in _mic!.getTracks()) {
       await pc.addTrack(track, _mic!);
     }
+    if (video) await _openFeeds(pc);
     pc.onIceCandidate = (c) {
       if (c.candidate != null && c.candidate!.isNotEmpty) {
         onCandidate(jsonEncode(c.toMap()));
@@ -159,9 +227,61 @@ class WebRtcCallMedia implements CallMedia {
     await Helper.setSpeakerphoneOn(false);
   }
 
+  /// The microphone, and the camera for a video call. A call whose camera
+  /// can't be opened (no permission, or none) still goes ahead with voice.
+  Future<MediaStream> _openDevices(bool video) async {
+    final devices = navigator.mediaDevices;
+    if (!video) {
+      return devices.getUserMedia({'audio': _microphone, 'video': false});
+    }
+    try {
+      return await devices.getUserMedia({
+        'audio': _microphone,
+        'video': _camera,
+      });
+    } catch (e) {
+      debugPrint("Call camera unavailable: $e");
+      return devices.getUserMedia({'audio': _microphone, 'video': false});
+    }
+  }
+
+  /// Sets up what the screen draws: our own picture, and the other person's
+  /// as soon as it arrives.
+  Future<void> _openFeeds(RTCPeerConnection pc) async {
+    final local = RTCVideoRenderer();
+    final remote = RTCVideoRenderer();
+    await local.initialize();
+    await remote.initialize();
+    local.srcObject = _mic;
+    _feeds = VideoFeeds(local, remote);
+    pc.onTrack = (event) {
+      if (event.track.kind == 'video' && event.streams.isNotEmpty) {
+        remote.srcObject = event.streams.first;
+      }
+    };
+  }
+
+  @override
+  Future<void> setCamera(bool on) async {
+    for (final track in _mic?.getVideoTracks() ?? const <MediaStreamTrack>[]) {
+      track.enabled = on;
+    }
+  }
+
+  @override
+  Future<void> flipCamera() async {
+    final tracks = _mic?.getVideoTracks() ?? const <MediaStreamTrack>[];
+    if (tracks.isEmpty) return;
+    await Helper.switchCamera(tracks.first);
+    _front = !_front;
+  }
+
   @override
   Future<String> createOffer() async {
-    final offer = await _pc!.createOffer({'offerToReceiveAudio': true});
+    final offer = await _pc!.createOffer({
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': _wantsVideo,
+    });
     await _pc!.setLocalDescription(offer);
     return jsonEncode(offer.toMap());
   }
@@ -217,10 +337,18 @@ class WebRtcCallMedia implements CallMedia {
       await _mic?.dispose();
       await _pc?.close();
       await _pc?.dispose();
+      final feeds = _feeds;
+      if (feeds != null) {
+        feeds.local.srcObject = null;
+        feeds.remote.srcObject = null;
+        await feeds.local.dispose();
+        await feeds.remote.dispose();
+      }
     } catch (e) {
       debugPrint('Call media close: $e');
     }
     _mic = null;
     _pc = null;
+    _feeds = null;
   }
 }

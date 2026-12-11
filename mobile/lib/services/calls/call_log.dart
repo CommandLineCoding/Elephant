@@ -40,6 +40,9 @@ class CallLogEntry {
   final DateTime startedAt;
   final Duration duration;
 
+  /// Whether the call had video, not just voice.
+  final bool video;
+
   const CallLogEntry({
     required this.id,
     required this.chatId,
@@ -47,29 +50,33 @@ class CallLogEntry {
     required this.outcome,
     required this.startedAt,
     this.duration = Duration.zero,
+    this.video = false,
   });
 
   bool get isMissed => !outgoing && outcome == CallOutcome.missed;
 
-  /// What the chat shows for this call, e.g. "Voice call · 3:12".
+  /// What the chat shows for this call, e.g. "Voice call · 3:12" or
+  /// "Missed video call".
   String get label {
+    final kind = video ? 'video' : 'voice';
+    final title = video ? 'Video call' : 'Voice call';
     switch (outcome) {
       case CallOutcome.answered:
-        return 'Voice call · ${formatCallDuration(duration)}';
+        return '$title · ${formatCallDuration(duration)}';
       case CallOutcome.missed:
-        return 'Missed voice call';
+        return 'Missed $kind call';
       case CallOutcome.declined:
-        return outgoing ? 'Voice call declined' : 'Declined voice call';
+        return outgoing ? '$title declined' : 'Declined $kind call';
       case CallOutcome.noAnswer:
-        return 'Voice call · No answer';
+        return '$title · No answer';
       case CallOutcome.busy:
-        return 'Voice call · Busy';
+        return '$title · Busy';
       case CallOutcome.cancelled:
-        return 'Cancelled voice call';
+        return 'Cancelled $kind call';
       case CallOutcome.unavailable:
-        return 'Voice call · Unavailable';
+        return '$title · Unavailable';
       case CallOutcome.failed:
-        return 'Voice call · Couldn\'t connect';
+        return '$title · Couldn\'t connect';
     }
   }
 
@@ -80,6 +87,7 @@ class CallLogEntry {
     'outcome': outcome.name,
     'started_at': startedAt.millisecondsSinceEpoch,
     'duration_seconds': duration.inSeconds,
+    'video': video ? 1 : 0,
   };
 
   static CallLogEntry fromRow(Map<String, dynamic> row) => CallLogEntry(
@@ -92,6 +100,7 @@ class CallLogEntry {
     ),
     startedAt: DateTime.fromMillisecondsSinceEpoch(row['started_at'] as int),
     duration: Duration(seconds: row['duration_seconds'] as int),
+    video: row['video'] == 1,
   );
 }
 

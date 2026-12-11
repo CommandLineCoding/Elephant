@@ -202,6 +202,58 @@ void main() {
       expect(find.byTooltip('Voice call'), findsNothing);
     });
 
+    testWidgets('a direct chat has a video call button too', (tester) async {
+      await showChat(tester);
+      expect(find.byTooltip('Video call'), findsOneWidget);
+    });
+
+    testWidgets('a group chat has no video call button', (tester) async {
+      await showChat(tester, isGroup: true);
+      expect(find.byTooltip('Video call'), findsNothing);
+    });
+
+    testWidgets("you can't video call someone you blocked", (tester) async {
+      BlockedUsers.instance.debugSetUsers([
+        const BlockedUser(
+          id: 'u-bob',
+          username: 'bob.1234',
+          displayName: 'Bob',
+        ),
+      ]);
+      await showChat(tester);
+      expect(find.byTooltip('Video call'), findsNothing);
+    });
+
+    testWidgets('video calling starts a call with video', (tester) async {
+      final h = Harness();
+      CallController.instance = h.call;
+      await showChat(tester);
+      await tester.tap(find.byTooltip('Video call'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(CallPage), findsOneWidget);
+      expect(h.call.video, isTrue);
+      expect(h.media.openedWithVideo, isTrue);
+      h.call.hangUp();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
+    testWidgets('voice calling starts a call without video', (tester) async {
+      final h = Harness();
+      CallController.instance = h.call;
+      await showChat(tester);
+      await tester.tap(find.byTooltip('Voice call'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(h.call.video, isFalse);
+      h.call.hangUp();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
     testWidgets("you can't call someone you blocked", (tester) async {
       BlockedUsers.instance.debugSetUsers([
         const BlockedUser(

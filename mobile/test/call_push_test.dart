@@ -34,19 +34,19 @@ void main() {
     test('names the caller when names are shown', () {
       final text = callNotificationText('Ava', showName: true);
       expect(text.title, 'Ava');
-      expect(text.body, 'Incoming voice call · Tap to answer');
+      expect(text.body, 'Incoming call · Tap to answer');
     });
 
     test("doesn't say who is calling when names are hidden", () {
       final text = callNotificationText('Ava', showName: false);
-      expect(text.title, 'Incoming voice call');
+      expect(text.title, 'Incoming call');
       expect(text.body, isNot(contains('Ava')));
     });
 
     test('an unknown caller', () {
       expect(
         callNotificationText('', showName: true).title,
-        'Incoming voice call',
+        'Incoming call',
       );
     });
   });

@@ -20,13 +20,41 @@ class FakeMedia implements CallMedia {
   Object? openError;
   Completer<void>? openGate;
 
+  // Video, for the tests of a video call.
+  bool openedWithVideo = false;
+  @override
+  bool hasCamera = true;
+  bool cameraOn = true;
+  @override
+  bool frontCamera = true;
+  /// The pictures the screen draws; tests that show video set this.
+  VideoFeeds? feedsValue;
+  @override
+  VideoFeeds? get feeds => feedsValue;
+
+  @override
+  Future<void> setCamera(bool on) async {
+    cameraOn = on;
+    log.add('camera ${on ? 'on' : 'off'}');
+  }
+
+  @override
+  Future<void> flipCamera() async {
+    frontCamera = !frontCamera;
+    log.add('flip');
+  }
+
   @override
   Future<void> open({
     required List<Map<String, dynamic>> iceServers,
     required void Function(String candidate) onCandidate,
     required void Function(MediaState state) onState,
+    bool video = false,
   }) async {
-    log.add('open ${iceServers.length}');
+    log.add(
+      video ? 'open video ${iceServers.length}' : 'open ${iceServers.length}',
+    );
+    openedWithVideo = video;
     if (openGate != null) await openGate!.future;
     if (openError != null) throw openError!;
     this.onCandidate = onCandidate;

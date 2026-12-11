@@ -89,7 +89,7 @@ class DatabaseHelper {
   Future<Database> _open(String path, String password) {
     return openDatabase(
       path,
-      version: 14,
+      version: 15,
       password: password,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -122,6 +122,7 @@ class DatabaseHelper {
     }
     if (oldVersion < 13) await _createBroadcastLists(db);
     if (oldVersion < 14) await _createStatuses(db);
+    if (oldVersion < 15) await _addCallVideo(db);
   }
 
   /// Messages the person starred, to find them again. Only on this phone.
@@ -211,6 +212,12 @@ class DatabaseHelper {
     ''');
   }
 
+  /// Whether a call was a video call. Added after the table was made, so it is
+  /// a separate step for old and new databases alike.
+  Future<void> _addCallVideo(Database db) => db.execute(
+    'ALTER TABLE call_log ADD COLUMN video INTEGER NOT NULL DEFAULT 0',
+  );
+
   /// Calls made and received, shown in the chat. Only kept on this device.
   Future<void> _createCallLog(Database db) async {
     await db.execute('''
@@ -228,6 +235,7 @@ class DatabaseHelper {
 
   Future _createDB(Database db, int version) async {
     await _createCallLog(db);
+    await _addCallVideo(db);
     await _createChatPrefs(db);
     await _createStarred(db);
     await _createDrafts(db);

@@ -44,15 +44,17 @@ List<InboxItem> chatsToNotify(
   );
 }
 
-/// Text for an incoming call. With names hidden, it doesn't say who.
+/// Text for an incoming call. With names hidden, it doesn't say who. It says
+/// "call", not "voice call": it is shown before the offer can be read, and
+/// only the offer says whether there is video.
 ({String title, String body}) callNotificationText(
   String callerName, {
   required bool showName,
 }) {
   if (!showName || callerName.isEmpty) {
-    return (title: 'Incoming voice call', body: 'Tap to answer in Elephant');
+    return (title: 'Incoming call', body: 'Tap to answer in Elephant');
   }
-  return (title: callerName, body: 'Incoming voice call · Tap to answer');
+  return (title: callerName, body: 'Incoming call · Tap to answer');
 }
 
 /// What a notification's tap hands back to the app.

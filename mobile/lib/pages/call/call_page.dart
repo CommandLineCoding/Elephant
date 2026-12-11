@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../controllers/call/call_controller.dart';
 import '../../services/app_lock.dart';
@@ -11,12 +12,28 @@ import '../../themes/app_themes.dart';
 import '../../widgets/ui/avatar.dart';
 import '../../widgets/ui/feedback.dart';
 
+/// Draws a [renderer]'s picture, mirrored for our own front camera.
+typedef VideoPictureBuilder =
+    Widget Function(
+      BuildContext context,
+      RTCVideoRenderer renderer, {
+      required bool mirror,
+    });
+
 /// The screen for a call: ringing, incoming (accept or decline) and in call
 /// (mute, speaker, hang up). It closes itself once the call is over.
 class CallPage extends StatefulWidget {
   final CallController controller;
 
-  const CallPage({super.key, required this.controller});
+  /// Draws one of the call's pictures. The app's own uses WebRTC; tests pass
+  /// something that needs no camera.
+  final VideoPictureBuilder videoPicture;
+
+  const CallPage({
+    super.key,
+    required this.controller,
+    this.videoPicture = _webRtcPicture,
+  });
 
   static Route<void> route(CallController controller) => MaterialPageRoute(
     settings: const RouteSettings(name: routeName),
@@ -24,6 +41,16 @@ class CallPage extends StatefulWidget {
   );
 
   static const routeName = '/call';
+
+  static Widget _webRtcPicture(
+    BuildContext context,
+    RTCVideoRenderer renderer, {
+    required bool mirror,
+  }) => RTCVideoView(
+    renderer,
+    mirror: mirror,
+    objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+  );
 
   @override
   State<CallPage> createState() => _CallPageState();
@@ -78,7 +105,7 @@ class _CallPageState extends State<CallPage> {
       case CallPhase.ringing:
         return 'Ringing…';
       case CallPhase.incoming:
-        return 'Incoming voice call';
+        return _call.video ? 'Incoming video call' : 'Incoming voice call';
       case CallPhase.connecting:
         return 'Connecting…';
       case CallPhase.connected:
@@ -93,7 +120,16 @@ class _CallPageState extends State<CallPage> {
   @override
   Widget build(BuildContext context) {
     final phase = _call.phase;
-    final name = _call.peerName.isEmpty ? 'Voice call' : _call.peerName;
+    final name = _call.peerName.isEmpty
+        ? (_call.video ? 'Video call' : 'Voice call')
+        : _call.peerName;
+    final feeds = _call.feeds;
+    if (_call.video &&
+        feeds != null &&
+        phase != CallPhase.incoming &&
+        phase != CallPhase.ended) {
+      return _videoCall(context, feeds, name);
+    }
 
     return PopScope(
       // Leaving the screen doesn't end the call; it goes on in the background.
@@ -171,6 +207,231 @@ class _CallPageState extends State<CallPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The picture of a call: ours on a small window you can drag, theirs behind
+/// it, or ours full screen while the call is still ringing.
+extension on _CallPageState {
+  Widget _videoCall(BuildContext context, VideoFeeds feeds, String name) {
+    final connected = _call.phase == CallPhase.connected;
+    final inCall = connected || _call.phase == CallPhase.connecting;
+    final front = _call.frontCamera;
+    return PopScope(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Their picture; ours, full screen, until the call connects.
+              Positioned.fill(
+                child: inCall
+                    ? widget.videoPicture(context, feeds.remote, mirror: false)
+                    : (_call.cameraOn
+                          ? widget.videoPicture(
+                              context,
+                              feeds.local,
+                              mirror: front,
+                            )
+                          : const ColoredBox(color: Color(0xFF101318))),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Insets.lg),
+                  child: Column(
+                    children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          tooltip: 'Back to chat',
+                          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                          color: Colors.white,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
+                      Text(
+                        name,
+                        textAlign: TextAlign.center,
+                        style: context.text.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          shadows: const [Shadow(blurRadius: 6)],
+                        ),
+                      ),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _status,
+                          style: context.text.bodyMedium?.copyWith(
+                            color: Colors.white,
+                            shadows: const [Shadow(blurRadius: 6)],
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      if (_call.cameraUnavailable)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Insets.sm),
+                          child: Text(
+                            "Your camera isn't available, so they can't see you.",
+                            textAlign: TextAlign.center,
+                            style: context.text.bodySmall?.copyWith(
+                              color: Colors.white,
+                              shadows: const [Shadow(blurRadius: 6)],
+                            ),
+                          ),
+                        ),
+                      const Spacer(),
+                      _VideoActions(call: _call),
+                      const SizedBox(height: Insets.xl),
+                    ],
+                  ),
+                ),
+              ),
+              // Our own picture, in a corner, once theirs is the big one.
+              if (inCall)
+                _LocalPreview(
+                  child: _call.cameraOn && !_call.cameraUnavailable
+                      ? widget.videoPicture(context, feeds.local, mirror: front)
+                      : const _CameraOffTile(),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Our own picture in a small window that can be dragged around the screen,
+/// and that stays on screen.
+class _LocalPreview extends StatefulWidget {
+  final Widget child;
+
+  const _LocalPreview({required this.child});
+
+  @override
+  State<_LocalPreview> createState() => _LocalPreviewState();
+}
+
+class _LocalPreviewState extends State<_LocalPreview> {
+  static const double _width = 104;
+  static const double _height = 148;
+
+  /// Distance from the right and top edges, null until it is first dragged.
+  Offset? _spot;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final spot = _spot ?? Offset(Insets.lg, padding.top + 72);
+    return Positioned(
+      right: spot.dx,
+      top: spot.dy,
+      child: GestureDetector(
+        onPanUpdate: (details) => setState(() {
+          final next = Offset(
+            spot.dx - details.delta.dx,
+            spot.dy + details.delta.dy,
+          );
+          _spot = Offset(
+            next.dx.clamp(0.0, size.width - _width),
+            next.dy.clamp(padding.top, size.height - _height - padding.bottom),
+          );
+        }),
+        child: Semantics(
+          label: 'Your camera. Drag to move.',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Radii.lg),
+            child: Container(
+              width: _width,
+              height: _height,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white54),
+                borderRadius: BorderRadius.circular(Radii.lg),
+              ),
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CameraOffTile extends StatelessWidget {
+  const _CameraOffTile();
+
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    color: Color(0xFF1C2028),
+    child: Center(
+      child: Icon(Icons.videocam_off_rounded, color: Colors.white70, size: 32),
+    ),
+  );
+}
+
+/// Mute, camera, hang up, flip and the sound, in one row.
+class _VideoActions extends StatelessWidget {
+  final CallController call;
+
+  const _VideoActions({required this.call});
+
+  @override
+  Widget build(BuildContext context) {
+    final cameraOk = !call.cameraUnavailable;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _RoundButton(
+          icon: call.muted ? Icons.mic_off_rounded : Icons.mic_none_rounded,
+          label: call.muted ? 'Unmute' : 'Mute',
+          selected: call.muted,
+          size: 56,
+          onPressed: call.toggleMute,
+        ),
+        _RoundButton(
+          icon: call.cameraOn && cameraOk
+              ? Icons.videocam_rounded
+              : Icons.videocam_off_rounded,
+          label: call.cameraOn && cameraOk ? 'Camera off' : 'Camera on',
+          selected: !call.cameraOn || !cameraOk,
+          size: 56,
+          onPressed: cameraOk ? call.toggleCamera : () {},
+        ),
+        _RoundButton(
+          icon: Icons.call_end_rounded,
+          label: 'End call',
+          background: _hangUpRed,
+          size: 56,
+          onPressed: call.hangUp,
+        ),
+        _RoundButton(
+          icon: Icons.cameraswitch_rounded,
+          label: 'Flip camera',
+          size: 56,
+          onPressed: call.cameraOn && cameraOk ? call.flipCamera : () {},
+        ),
+        _RoundButton(
+          icon: call.hasHeadset
+              ? _iconFor(call.output)
+              : Icons.volume_up_rounded,
+          label: call.hasHeadset
+              ? _currentLabel(call)
+              : (call.speaker ? 'Speaker on' : 'Speaker'),
+          selected: call.hasHeadset
+              ? call.output != AudioOutputKind.earpiece
+              : call.speaker,
+          size: 56,
+          onPressed: call.hasHeadset
+              ? () => _chooseOutput(context, call)
+              : call.toggleSpeaker,
+        ),
+      ],
     );
   }
 }
@@ -296,6 +557,7 @@ class _RoundButton extends StatelessWidget {
   final VoidCallback onPressed;
   final Color? background;
   final bool selected;
+  final double size;
 
   const _RoundButton({
     required this.icon,
@@ -303,6 +565,7 @@ class _RoundButton extends StatelessWidget {
     required this.onPressed,
     this.background,
     this.selected = false,
+    this.size = 68,
   });
 
   @override
@@ -328,9 +591,9 @@ class _RoundButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               onTap: onPressed,
               child: SizedBox(
-                width: 68,
-                height: 68,
-                child: Icon(icon, color: iconColor, size: 30),
+                width: size,
+                height: size,
+                child: Icon(icon, color: iconColor, size: size * 0.44),
               ),
             ),
           ),
