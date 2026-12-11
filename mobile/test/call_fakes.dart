@@ -59,6 +59,26 @@ class FakeMedia implements CallMedia {
   @override
   Future<void> setSpeaker(bool on) async => speaker = on;
 
+  /// What the phone offers. Tests add a headset here.
+  List<AudioOutput> available = const [
+    AudioOutput(AudioOutputKind.earpiece, 'Earpiece'),
+    AudioOutput(AudioOutputKind.speaker, 'Speakerphone'),
+  ];
+  AudioOutputKind? selected;
+  Object? outputsError;
+
+  @override
+  Future<List<AudioOutput>> outputs() async {
+    if (outputsError != null) throw outputsError!;
+    return available;
+  }
+
+  @override
+  Future<void> selectOutput(AudioOutputKind kind) async {
+    selected = kind;
+    log.add('output ${kind.name}');
+  }
+
   @override
   Future<void> close() async => closed = true;
 }

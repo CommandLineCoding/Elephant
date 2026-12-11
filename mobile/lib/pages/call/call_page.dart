@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import '../../controllers/call/call_controller.dart';
 import '../../services/app_lock.dart';
 import '../../services/calls/call_log.dart';
+import '../../services/calls/call_media.dart';
 import '../../themes/app_themes.dart';
 import '../../widgets/ui/avatar.dart';
+import '../../widgets/ui/feedback.dart';
 
 /// The screen for a call: ringing, incoming (accept or decline) and in call
 /// (mute, speaker, hang up). It closes itself once the call is over.
@@ -222,18 +224,71 @@ class _InCallActions extends StatelessWidget {
           background: _hangUpRed,
           onPressed: call.hangUp,
         ),
-        _RoundButton(
-          icon: Icons.volume_up_rounded,
-          label: call.speaker ? 'Speaker on' : 'Speaker',
-          selected: call.speaker,
-          onPressed: call.toggleSpeaker,
-        ),
+        if (call.hasHeadset)
+          _RoundButton(
+            icon: _iconFor(call.output),
+            label: _currentLabel(call),
+            selected: call.output != AudioOutputKind.earpiece,
+            onPressed: () => _chooseOutput(context, call),
+          )
+        else
+          _RoundButton(
+            icon: Icons.volume_up_rounded,
+            label: call.speaker ? 'Speaker on' : 'Speaker',
+            selected: call.speaker,
+            onPressed: call.toggleSpeaker,
+          ),
       ],
     );
   }
 }
 
 const _hangUpRed = Color(0xFFD64545);
+
+IconData _iconFor(AudioOutputKind kind) => switch (kind) {
+  AudioOutputKind.earpiece => Icons.phone_in_talk_outlined,
+  AudioOutputKind.speaker => Icons.volume_up_rounded,
+  AudioOutputKind.bluetooth => Icons.bluetooth_audio_rounded,
+  AudioOutputKind.wired => Icons.headphones_rounded,
+};
+
+/// Where the sound is playing, as the button says it.
+String _currentLabel(CallController call) {
+  for (final o in call.outputs) {
+    if (o.kind == call.output) return o.label;
+  }
+  return call.output.label;
+}
+
+/// Lets the person pick the phone, the speaker or a connected headset.
+Future<void> _chooseOutput(BuildContext context, CallController call) async {
+  unawaited(call.refreshOutputs());
+  await showSheet<void>(
+    context,
+    title: 'Play call audio on',
+    builder: (sheetContext) => ListenableBuilder(
+      listenable: call,
+      builder: (context, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final o in call.outputs)
+            ListTile(
+              leading: Icon(_iconFor(o.kind)),
+              title: Text(o.label),
+              trailing: o.kind == call.output
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () {
+                call.selectOutput(o.kind);
+                Navigator.pop(sheetContext);
+              },
+            ),
+          const SizedBox(height: Insets.md),
+        ],
+      ),
+    ),
+  );
+}
 
 class _RoundButton extends StatelessWidget {
   final IconData icon;
