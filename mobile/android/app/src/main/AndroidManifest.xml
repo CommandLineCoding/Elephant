@@ -129,6 +129,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Runs the buttons on a notification (Decline on an incoming call). -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
     </application>
 
     <queries>

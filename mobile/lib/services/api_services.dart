@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:mobile/services/push/call_notifications.dart';
 import '../core/constants.dart';
 import 'auth_service.dart';
 
@@ -186,6 +187,24 @@ class ApiService {
       return PendingCall.fromResponse(response.data);
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Turns down a ringing call without a WebSocket (the Decline button on the
+  /// call notification). Calls that are already gone are not an error.
+  Future<void> declineCall(String callId) async {
+    await _dio.post("/calls/$callId/decline");
+  }
+
+  /// The calls missed while the app was closed (`GET /api/calls/missed`).
+  /// Empty when there are none or the server doesn't have the route.
+  Future<List<MissedCallNotice>> missedCalls() async {
+    try {
+      final response = await _dio.get("/calls/missed");
+      return missedCallsFromResponse(response.data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return const [];
       rethrow;
     }
   }

@@ -11,6 +11,7 @@ class PushPrefs {
   static const _showNamesKey = 'push_show_names';
   static const _endpointKey = 'push_endpoint';
   static const _lastNotifiedKey = 'push_last_notified';
+  static const _missedCallsKey = 'push_missed_calls_notified';
 
   /// Always reloads, because another isolate (the background one a push starts)
   /// may have written since this one cached the values.
@@ -76,4 +77,17 @@ class PushPrefs {
 
   static Future<void> clearLastNotified() async =>
       (await _prefs()).remove(_lastNotifiedKey);
+
+  /// The missed calls we have already shown a notification for, newest last,
+  /// so the same call is never announced twice.
+  static Future<Set<String>> notifiedMissedCalls() async =>
+      ((await _prefs()).getStringList(_missedCallsKey) ?? const []).toSet();
+
+  static Future<void> addNotifiedMissedCalls(Iterable<String> ids) async {
+    final prefs = await _prefs();
+    final all = [...?prefs.getStringList(_missedCallsKey), ...ids];
+    // The server keeps 20 at most, so a short memory is enough.
+    final kept = all.length > 50 ? all.sublist(all.length - 50) : all;
+    await prefs.setStringList(_missedCallsKey, kept);
+  }
 }

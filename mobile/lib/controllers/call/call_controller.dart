@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../services/calls/call_log.dart';
 import '../../services/calls/call_media.dart';
 import '../../services/calls/call_sounds.dart';
+import '../../services/push/call_notifications.dart';
 
 /// Where a call is, from this phone's side.
 enum CallPhase {
@@ -382,9 +383,14 @@ class CallController extends ChangeNotifier {
     phase = CallPhase.incoming;
     notifyListeners();
 
+    // "Answer" was tapped on this call's notification, which started the app:
+    // there is nothing to ring for, so answer as soon as the screen is up.
+    final answerNow = AnswerRequest.instance.take(id);
+
     send({'type': 'call_ring', 'call_id': id});
-    unawaited(sounds.ring());
+    if (!answerNow) unawaited(sounds.ring());
     onIncoming?.call();
+    if (answerNow) unawaited(accept());
 
     // Ring straight away; the name follows when it's known.
     final name = await nameOf(
