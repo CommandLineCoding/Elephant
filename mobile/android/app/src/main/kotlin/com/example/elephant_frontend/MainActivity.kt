@@ -14,6 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 // A FragmentActivity, which the fingerprint prompt (App lock) needs.
 class MainActivity : FlutterFragmentActivity() {
     private var callAudio: CallAudio? = null
+    private var bluetoothAccess: BluetoothAccess? = null
     private var locationFinder: LocationFinder? = null
     private var callScreenOpen = false
     private val handler = Handler(Looper.getMainLooper())
@@ -99,12 +100,26 @@ class MainActivity : FlutterFragmentActivity() {
 
         val audio = CallAudio(applicationContext)
         callAudio = audio
+        val bluetooth = BluetoothAccess(this)
+        bluetoothAccess = bluetooth
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "elephant/call")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "ring" -> audio.ring()
                     "ringback" -> audio.ringback()
                     "stopTones" -> audio.stopTones()
+                    "bluetoothHeadsetConnected" -> {
+                        result.success(bluetooth.headsetConnected())
+                        return@setMethodCallHandler
+                    }
+                    "bluetoothPermissionGranted" -> {
+                        result.success(bluetooth.granted())
+                        return@setMethodCallHandler
+                    }
+                    "requestBluetoothPermission" -> {
+                        bluetooth.request(result)
+                        return@setMethodCallHandler
+                    }
                     "overLockScreen" -> {
                         callScreenOpen = call.argument<Boolean>("on") == true
                         setOverLockScreen(callScreenOpen)
@@ -135,7 +150,9 @@ class MainActivity : FlutterFragmentActivity() {
         permissions: Array<String>,
         grantResults: IntArray,
     ) {
-        if (locationFinder?.onPermissionResult(requestCode, grantResults) != true) {
+        if (locationFinder?.onPermissionResult(requestCode, grantResults) != true &&
+            bluetoothAccess?.onPermissionResult(requestCode, grantResults) != true
+        ) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
     }

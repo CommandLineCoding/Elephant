@@ -91,6 +91,15 @@ class CallController extends ChangeNotifier {
   bool outgoing = false;
   bool muted = false;
   bool speaker = false;
+
+  /// Where the call's sound can play right now (phone, speaker, headset) and
+  /// where it is playing.
+  List<AudioOutput> outputs = const [];
+  AudioOutputKind output = AudioOutputKind.earpiece;
+
+  /// Whether a headset is connected, so the call screen offers a choice
+  /// rather than just the speaker.
+  bool get hasHeadset => outputs.any((o) => o.kind.isHeadset);
   DateTime? startedAt;
   DateTime? connectedAt;
 
@@ -151,6 +160,7 @@ class CallController extends ChangeNotifier {
         onState: (s) => _onMediaState(id, s),
       );
       if (!_isCurrent(id)) return _discard(media);
+      await _refreshOutputs(id, useHeadset: true);
       final offer = await media.createOffer();
       if (!_isCurrent(id)) return _discard(media);
       final content = await encrypt(peerId!, offer);
@@ -194,6 +204,7 @@ class CallController extends ChangeNotifier {
         onState: (s) => _onMediaState(id, s),
       );
       if (!_isCurrent(id)) return _discard(media);
+      await _refreshOutputs(id, useHeadset: true);
       final answer = await media.answer(offer);
       if (!_isCurrent(id)) return _discard(media);
       _remoteReady = true;
@@ -246,8 +257,53 @@ class CallController extends ChangeNotifier {
 
   Future<void> toggleSpeaker() async {
     speaker = !speaker;
+    output = speaker ? AudioOutputKind.speaker : AudioOutputKind.earpiece;
     notifyListeners();
     await _media?.setSpeaker(speaker);
+  }
+
+  /// Plays the call on [kind]: the phone, the speaker or a headset.
+  Future<void> selectOutput(AudioOutputKind kind) async {
+    output = kind;
+    speaker = kind == AudioOutputKind.speaker;
+    notifyListeners();
+    await _media?.selectOutput(kind);
+  }
+
+  /// Looks again at what is connected, e.g. when the person opens the choice.
+  Future<void> refreshOutputs() async {
+    final id = callId;
+    if (id != null) await _refreshOutputs(id);
+  }
+
+  /// Reads the outputs the phone offers. With [useHeadset] a connected
+  /// headset is used, as on an ordinary phone call. If the headset that was
+  /// playing has gone, the call goes back to the phone.
+  Future<void> _refreshOutputs(String id, {bool useHeadset = false}) async {
+    final media = _media;
+    if (media == null) return;
+    try {
+      final found = await media.outputs();
+      if (!_isCurrent(id)) return;
+      outputs = found;
+      if (found.isEmpty) {
+        notifyListeners();
+        return;
+      }
+      final headset = found.where((o) => o.kind.isHeadset).firstOrNull;
+      if (useHeadset && headset != null) {
+        output = headset.kind;
+        speaker = false;
+        await media.selectOutput(headset.kind);
+      } else if (!found.any((o) => o.kind == output)) {
+        output = AudioOutputKind.earpiece;
+        speaker = false;
+        await media.selectOutput(AudioOutputKind.earpiece);
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint("Couldn't read the call's audio outputs: $e");
+    }
   }
 
   // --- Events from the server ---
@@ -456,6 +512,7 @@ class CallController extends ChangeNotifier {
           phase = CallPhase.connected;
           connectedAt ??= DateTime.now();
           unawaited(sounds.stop());
+          unawaited(_refreshOutputs(id));
           notifyListeners();
         }
       case MediaState.disconnected:
@@ -567,6 +624,8 @@ class CallController extends ChangeNotifier {
     _localCandidates.clear();
     muted = false;
     speaker = false;
+    outputs = const [];
+    output = AudioOutputKind.earpiece;
     connectedAt = null;
     endedText = null;
   }
