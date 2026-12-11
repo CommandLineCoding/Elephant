@@ -1363,7 +1363,7 @@ The server stores and relays `content` as an opaque string. The Elephant app sen
 ```
 
 - **Direct messages:** `ciphertext` is a base64-encoded Signal Protocol message, and `type` is the libsignal ciphertext message type. The first message to a new contact is a PreKey message built from the contact's [prekey bundle](#2-fetch-prekey-bundle).
-- **Group messages:** currently sent with `type: 0`, and `ciphertext` holds the **plaintext** message. Group messages are not yet end-to-end encrypted.
+- **Group messages:** `type: 4` is a sender-key message, end-to-end encrypted with the sender's group key (see [docs/GROUP_E2EE.md](GROUP_E2EE.md)); the app sends it once every member's app supports it. Until then, and in groups from before, they are sent with `type: 0`, and `ciphertext` holds the **plaintext** message. A server with `GROUP_E2EE_REQUIRED` refuses `type: 0` group messages.
 
 #### Structured messages
 

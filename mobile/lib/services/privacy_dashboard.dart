@@ -69,7 +69,7 @@ List<PrivacyLine> privacyDashboardLines({
     const PrivacyLine(
       title: 'Messages',
       sentence:
-          'Direct messages are end-to-end encrypted. Group messages are not yet.',
+          'Direct messages are end-to-end encrypted. Group messages are too, once everyone in the group has the latest Elephant.',
     ),
   ];
 }

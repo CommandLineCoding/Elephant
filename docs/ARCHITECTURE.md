@@ -4,8 +4,10 @@ Real-time messaging built on Go, Flutter and PostgreSQL 16. This document descri
 runtime shape of the system and traces a single session end to end, from login through to a
 persisted message.
 
-Transport between client and server is TLS-protected. End-to-end encryption is not yet
-implemented; the server can read message plaintext today.
+Transport between client and server is TLS-protected. Direct messages are end-to-end
+encrypted with the Signal Protocol, and group messages with Signal sender keys once every
+member's app supports it (see [GROUP_E2EE.md](GROUP_E2EE.md)). The server relays ciphertext
+and keeps only who sent it to whom, when, and how large it is.
 
 ---
 
