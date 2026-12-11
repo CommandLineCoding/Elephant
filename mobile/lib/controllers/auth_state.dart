@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/services/broadcast_lists.dart';
 import 'package:mobile/services/chat_privacy.dart';
@@ -471,6 +472,7 @@ class AuthState extends ChangeNotifier {
     await _endThisSession();
     BlockedUsers.instance.clear();
     CallController.instance?.hangUp();
+    GroupCallController.instance?.hangUp();
     CallLog.instance.clear();
     StarredMessages.instance.clear();
     Drafts.instance.reset();
@@ -528,6 +530,7 @@ class AuthState extends ChangeNotifier {
     if (_token != null) {
       BlockedUsers.instance.clear();
       CallController.instance?.hangUp();
+      GroupCallController.instance?.hangUp();
       CallLog.instance.clear();
       StarredMessages.instance.clear();
       Drafts.instance.reset();

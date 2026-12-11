@@ -7,6 +7,7 @@ import '../../services/calls/call_log.dart';
 import '../../services/calls/call_media.dart';
 import '../../services/calls/call_sounds.dart';
 import '../../services/push/call_notifications.dart';
+import 'group_call_controller.dart';
 
 /// Where a call is, from this phone's side.
 enum CallPhase {
@@ -146,7 +147,9 @@ class CallController extends ChangeNotifier {
   /// Calls [userId], with video if [video]. Returns a message to show if the
   /// call couldn't start.
   Future<String?> call(String userId, String name, {bool video = false}) async {
-    if (isActive) return "You're already in a call";
+    if (isActive || (GroupCallController.instance?.isActive ?? false)) {
+      return "You're already in a call";
+    }
 
     _reset();
     this.video = video;

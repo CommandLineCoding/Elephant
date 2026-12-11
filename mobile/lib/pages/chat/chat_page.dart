@@ -30,7 +30,9 @@ import 'package:mobile/services/nicknames.dart';
 import 'package:mobile/services/peer_profiles.dart';
 import 'package:mobile/services/reports.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/pages/call/call_page.dart';
+import 'package:mobile/pages/call/group_call_page.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/core/mention.dart';
 import 'package:mobile/models/group.dart';
@@ -1328,6 +1330,23 @@ class _ChatPageState extends State<ChatPage> {
 
   bool _isCallRow(Message? m) => m?.syncStatus == _callRowStatus;
 
+  /// Starts the group's call, or joins the one that is going.
+  Future<void> _groupCall() async {
+    final calls = GroupCallController.instance;
+    if (calls == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final group = widget.chatUserId;
+    // Already in it: just go back to the call screen.
+    if (calls.isShowing && calls.groupId == group.toLowerCase()) {
+      Navigator.of(context).push(GroupCallPage.route(calls));
+      return;
+    }
+    Navigator.of(context).push(GroupCallPage.route(calls));
+    final error = calls.activeCallIn(group) != null
+        ? await calls.joinIn(group, widget.displayName)
+        : await calls.start(group, widget.displayName);
+    if (error != null && mounted) showSnack(context, error, isError: true);
+  }
+
   Future<void> _startCall({bool video = false}) async {
     final calls = CallController.instance;
     // A second tap while the call screen opens mustn't open another.
@@ -1442,6 +1461,27 @@ class _ChatPageState extends State<ChatPage> {
                       tooltip: 'Voice call',
                       icon: const Icon(Icons.call_outlined),
                       onPressed: _startCall,
+                    ),
+                  if (widget.isGroup && GroupCallController.instance != null)
+                    ListenableBuilder(
+                      listenable: GroupCallController.instance!,
+                      builder: (context, _) {
+                        final joining =
+                            GroupCallController.instance!.activeCallIn(
+                              widget.chatUserId,
+                            ) !=
+                            null;
+                        return IconButton(
+                          tooltip: joining ? 'Join group call' : 'Group call',
+                          color: joining ? context.colors.primary : null,
+                          icon: Icon(
+                            joining
+                                ? Icons.phone_in_talk_rounded
+                                : Icons.call_outlined,
+                          ),
+                          onPressed: _groupCall,
+                        );
+                      },
                     ),
                   IconButton(
                     tooltip: 'Search',

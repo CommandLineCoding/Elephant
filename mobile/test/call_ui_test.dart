@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
+import 'package:mobile/pages/call/group_call_page.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/chat_connection_controller.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
@@ -22,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'call_fakes.dart';
+import 'group_call_fakes.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +48,7 @@ void main() {
   });
 
   tearDown(() {
+    GroupCallController.instance = null;
     CallController.instance = null;
     BlockedUsers.instance.clear();
     CallLog.instance.clear();
@@ -200,6 +204,81 @@ void main() {
     testWidgets('a group chat has no call button', (tester) async {
       await showChat(tester, isGroup: true);
       expect(find.byTooltip('Voice call'), findsNothing);
+    });
+
+    testWidgets(
+      'a group chat has a group call button, a direct chat does not',
+      (tester) async {
+        final g = GroupHarness();
+        GroupCallController.instance = g.call;
+        await showChat(tester, isGroup: true);
+        expect(find.byTooltip('Group call'), findsOneWidget);
+        expect(find.byTooltip('Voice call'), findsNothing);
+
+        await showChat(tester);
+        expect(find.byTooltip('Group call'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a group chat shows no group call button where there are no group calls',
+      (tester) async {
+        GroupCallController.instance = null;
+        await showChat(tester, isGroup: true);
+        expect(find.byTooltip('Group call'), findsNothing);
+        expect(find.byTooltip('Join group call'), findsNothing);
+      },
+    );
+
+    testWidgets('the group call button starts a call and opens its screen', (
+      tester,
+    ) async {
+      final g = GroupHarness();
+      GroupCallController.instance = g.call;
+      await showChat(tester, isGroup: true);
+      await tester.tap(find.byTooltip('Group call'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(GroupCallPage), findsOneWidget);
+      final start = g.sentOf('group_call_start').single;
+      expect(
+        start['group_id'],
+        'u-bob',
+        reason: 'the chat the screen was opened for',
+      );
+      await tester.runAsync(() => g.call.leave());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
+    testWidgets('with a call going in the group, the button joins it', (
+      tester,
+    ) async {
+      final g = GroupHarness();
+      GroupCallController.instance = g.call;
+      await tester.runAsync(() => g.ring('c7', group: 'u-bob'));
+      // The ring is turned down here, as a person busy elsewhere would.
+      g.call.decline();
+      await showChat(tester, isGroup: true);
+      expect(find.byTooltip('Join group call'), findsOneWidget);
+      expect(find.byTooltip('Group call'), findsNothing);
+
+      await tester.tap(find.byTooltip('Join group call'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(g.sentOf('group_call_join').single['call_id'], 'c7');
+      expect(g.sentOf('group_call_start'), isEmpty);
+      await tester.runAsync(() => g.call.leave());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
     });
 
     testWidgets('a direct chat has a video call button too', (tester) async {

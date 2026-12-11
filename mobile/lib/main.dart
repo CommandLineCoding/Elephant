@@ -28,7 +28,9 @@ import 'controllers/chat/group_details_controller.dart';
 import 'controllers/chat/inbox_controller.dart';
 import 'services/chat/chat_event_handler.dart';
 import 'controllers/call/call_controller.dart';
+import 'controllers/call/group_call_controller.dart';
 import 'pages/call/call_page.dart';
+import 'pages/call/group_call_page.dart';
 import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
 import 'services/group_encryption.dart';
@@ -78,6 +80,17 @@ Future<void> main(List<String> args) async {
   CallController.instance = callController;
   callController.onIncoming = () {
     appNavigatorKey.currentState?.push(CallPage.route(callController));
+  };
+
+  final groupCallController = createGroupCallController(
+    inboxController,
+    myId: currentUserId,
+  );
+  GroupCallController.instance = groupCallController;
+  groupCallController.onIncoming = () {
+    appNavigatorKey.currentState?.push(
+      GroupCallPage.route(groupCallController),
+    );
   };
 
   final groupKeys = createGroupKeys(

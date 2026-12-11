@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/core/mention.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/core/message_payload.dart';
@@ -83,6 +84,10 @@ class ChatEventHandler {
     final type = data['type'];
     if (type is String && type.startsWith('call_')) {
       await CallController.instance?.handleEvent(data);
+      return;
+    }
+    if (type is String && type.startsWith('group_call_')) {
+      await GroupCallController.instance?.handleEvent(data);
       return;
     }
     switch (type) {
