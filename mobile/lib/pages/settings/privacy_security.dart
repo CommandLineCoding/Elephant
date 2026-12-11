@@ -14,7 +14,13 @@ import 'package:mobile/widgets/ui/feedback.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
 class PrivacySecuritySettingsPage extends StatefulWidget {
-  const PrivacySecuritySettingsPage({super.key});
+  /// Runs a panic wipe. For tests; the app uses [panicWipe].
+  final Future<void> Function(BuildContext context) wipe;
+
+  const PrivacySecuritySettingsPage({
+    super.key,
+    @visibleForTesting this.wipe = panicWipe,
+  });
 
   @override
   State<PrivacySecuritySettingsPage> createState() =>
@@ -121,7 +127,21 @@ class _PrivacySecuritySettingsPageState
       );
       if (!confirmed || !mounted) return;
     }
-    await panicWipe(context);
+    // The wipe signs out and closes this page, so the note goes on the
+    // screen that is left.
+    final navigator = Navigator.of(context);
+    try {
+      await widget.wipe(context);
+    } catch (e) {
+      debugPrint("Panic wipe failed: $e");
+      if (navigator.mounted) {
+        showSnack(
+          navigator.context,
+          'That didn\'t work. Try again.',
+          isError: true,
+        );
+      }
+    }
   }
 
   Future<void> _resetSessions() async {

@@ -356,5 +356,47 @@ void main() {
       expect(find.text('Wipe this phone?'), findsNothing);
       expect(panic.wiping, isFalse);
     });
+
+    testWidgets('Wipe now that fails says so, without saying what', (
+      tester,
+    ) async {
+      final panic = PanicWipe();
+      await panic.setEnabled(true);
+      await panic.setAskFirst(false);
+      PanicWipe.instance = panic;
+      addTearDown(() => PanicWipe.instance = PanicWipe());
+      PrivacySettings.instance = PrivacySettings(api: QuietServer());
+      addTearDown(() => PrivacySettings.instance = PrivacySettings());
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 3000);
+      addTearDown(tester.view.reset);
+      final wipes = <String>[];
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
+          child: MaterialApp(
+            theme: AppThemes.getTheme(ThemeType.frost),
+            home: PrivacySecuritySettingsPage(
+              wipe: (_) async {
+                wipes.add('wipe');
+                throw TimeoutException('erase took too long');
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Wipe now'));
+      await tester.pumpAndSettle();
+      expect(wipes, ['wipe']);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('That didn\'t work. Try again.'),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }
