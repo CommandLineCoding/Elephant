@@ -98,14 +98,14 @@ void main() {
     test('name the caller', () {
       expect(missedCallText('Ava', showName: true), (
         title: 'Ava',
-        body: 'Missed voice call',
+        body: 'Missed call',
       ));
     });
 
     test('do not say who when names are hidden, or unknown', () {
       expect(missedCallText('Ava', showName: false), (
         title: 'Elephant',
-        body: 'Missed voice call',
+        body: 'Missed call',
       ));
       expect(missedCallText('', showName: true).title, 'Elephant');
     });

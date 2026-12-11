@@ -1328,7 +1328,7 @@ class _ChatPageState extends State<ChatPage> {
 
   bool _isCallRow(Message? m) => m?.syncStatus == _callRowStatus;
 
-  Future<void> _startCall() async {
+  Future<void> _startCall({bool video = false}) async {
     final calls = CallController.instance;
     // A second tap while the call screen opens mustn't open another.
     if (calls == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
@@ -1337,7 +1337,11 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
     Navigator.of(context).push(CallPage.route(calls));
-    final error = await calls.call(widget.chatUserId, widget.displayName);
+    final error = await calls.call(
+      widget.chatUserId,
+      widget.displayName,
+      video: video,
+    );
     if (error != null && mounted) showSnack(context, error, isError: true);
   }
 
@@ -1426,6 +1430,12 @@ class _ChatPageState extends State<ChatPage> {
                           ),
                         );
                       },
+                    ),
+                  if (!widget.isGroup && !_isBlocked)
+                    IconButton(
+                      tooltip: 'Video call',
+                      icon: const Icon(Icons.videocam_outlined),
+                      onPressed: () => _startCall(video: true),
                     ),
                   if (!widget.isGroup && !_isBlocked)
                     IconButton(

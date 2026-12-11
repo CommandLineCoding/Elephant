@@ -93,6 +93,23 @@ class CallController extends ChangeNotifier {
   bool muted = false;
   bool speaker = false;
 
+  /// Whether this is a video call. Known to the callee from the offer, which
+  /// only they can read: the server can't tell a video call from a voice one.
+  bool video = false;
+
+  /// Whether our camera's picture is being sent.
+  bool cameraOn = true;
+
+  /// Set when a video call started without our camera (no permission, or no
+  /// camera): the call goes on, and the screen says so.
+  bool cameraUnavailable = false;
+
+  /// What the screen draws for a video call.
+  VideoFeeds? get feeds => _media?.feeds;
+
+  /// Whether the front camera is the one in use.
+  bool get frontCamera => _media?.frontCamera ?? true;
+
   /// Where the call's sound can play right now (phone, speaker, headset) and
   /// where it is playing.
   List<AudioOutput> outputs = const [];
@@ -126,11 +143,13 @@ class CallController extends ChangeNotifier {
 
   // --- Starting and answering ---
 
-  /// Calls [userId]. Returns a message to show if the call couldn't start.
-  Future<String?> call(String userId, String name) async {
+  /// Calls [userId], with video if [video]. Returns a message to show if the
+  /// call couldn't start.
+  Future<String?> call(String userId, String name, {bool video = false}) async {
     if (isActive) return "You're already in a call";
 
     _reset();
+    this.video = video;
     final id = const Uuid().v4();
     callId = id;
     peerId = userId.toLowerCase();
@@ -159,8 +178,11 @@ class CallController extends ChangeNotifier {
         iceServers: servers,
         onCandidate: (c) => _onLocalCandidate(id, c),
         onState: (s) => _onMediaState(id, s),
+        video: video,
       );
       if (!_isCurrent(id)) return _discard(media);
+      cameraUnavailable = video && !media.hasCamera;
+      if (cameraUnavailable) cameraOn = false;
       await _refreshOutputs(id, useHeadset: true);
       final offer = await media.createOffer();
       if (!_isCurrent(id)) return _discard(media);
@@ -203,8 +225,11 @@ class CallController extends ChangeNotifier {
         iceServers: servers,
         onCandidate: (c) => _onLocalCandidate(id, c),
         onState: (s) => _onMediaState(id, s),
+        video: video,
       );
       if (!_isCurrent(id)) return _discard(media);
+      cameraUnavailable = video && !media.hasCamera;
+      if (cameraUnavailable) cameraOn = false;
       await _refreshOutputs(id, useHeadset: true);
       final answer = await media.answer(offer);
       if (!_isCurrent(id)) return _discard(media);
@@ -263,6 +288,21 @@ class CallController extends ChangeNotifier {
     await _media?.setSpeaker(speaker);
   }
 
+  /// Turns our camera's picture on or off. The call goes on either way.
+  Future<void> toggleCamera() async {
+    if (!video || cameraUnavailable) return;
+    cameraOn = !cameraOn;
+    notifyListeners();
+    await _media?.setCamera(cameraOn);
+  }
+
+  /// Switches between the front and the back camera.
+  Future<void> flipCamera() async {
+    if (!video || !cameraOn || cameraUnavailable) return;
+    await _media?.flipCamera();
+    notifyListeners();
+  }
+
   /// Plays the call on [kind]: the phone, the speaker or a headset.
   Future<void> selectOutput(AudioOutputKind kind) async {
     output = kind;
@@ -296,6 +336,13 @@ class CallController extends ChangeNotifier {
         output = headset.kind;
         speaker = false;
         await media.selectOutput(headset.kind);
+      } else if (useHeadset &&
+          video &&
+          found.any((o) => o.kind == AudioOutputKind.speaker)) {
+        // A video call is held in front of you, not at your ear: the speaker.
+        output = AudioOutputKind.speaker;
+        speaker = true;
+        await media.selectOutput(AudioOutputKind.speaker);
       } else if (!found.any((o) => o.kind == output)) {
         output = AudioOutputKind.earpiece;
         speaker = false;
@@ -377,6 +424,7 @@ class CallController extends ChangeNotifier {
     callId = id;
     peerId = from;
     outgoing = false;
+    video = sdpHasVideo(offer);
     startedAt = DateTime.now();
     _offer = offer;
     peerName = '';
@@ -580,6 +628,7 @@ class CallController extends ChangeNotifier {
           outcome: outcome,
           startedAt: startedAt ?? DateTime.now(),
           duration: duration,
+          video: video,
         ),
       ),
     );
@@ -630,6 +679,9 @@ class CallController extends ChangeNotifier {
     _localCandidates.clear();
     muted = false;
     speaker = false;
+    video = false;
+    cameraOn = true;
+    cameraUnavailable = false;
     outputs = const [];
     output = AudioOutputKind.earpiece;
     connectedAt = null;

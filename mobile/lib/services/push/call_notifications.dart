@@ -67,9 +67,9 @@ List<MissedCallNotice> missedCallsToNotify(
   required bool showName,
 }) {
   if (!showName || callerName.isEmpty) {
-    return (title: 'Elephant', body: 'Missed voice call');
+    return (title: 'Elephant', body: 'Missed call');
   }
-  return (title: callerName, body: 'Missed voice call');
+  return (title: callerName, body: 'Missed call');
 }
 
 /// A tap on "Answer" that is waiting for the call to arrive. Answering starts
