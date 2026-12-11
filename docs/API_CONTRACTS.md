@@ -1780,6 +1780,36 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
 
   Missed calls are kept in memory, at most 20 per person for 24 hours. Waiting calls and missed calls are lost if the server restarts. A closed app can read them earlier with [`GET /api/calls/missed`](#missed-calls), and the server pings it once more when the call ends so it can stop ringing.
 
+#### Group calls
+
+Up to **4 people in one group** talk together. Each phone connects directly to each of the others (a mesh), so the audio never goes through the server, which only relays the setup and keeps track of who is in the call. As in a one-to-one call, every offer, answer and ICE candidate is encrypted by the apps with the Signal session between the two phones, so the server can't read it. Group calls are voice only.
+
+Client to server:
+
+| `type` | Fields | What it does |
+|---|---|---|
+| `group_call_start` | `call_id`, `group_id` | Starts a call in a group you are in, and rings the other members who are connected. |
+| `group_call_join` | `call_id` | Joins a call in one of your groups. Sending it again when you are already in it is how a phone that reconnected gets the current state. |
+| `group_call_leave` | `call_id` | Leaves. |
+| `group_call_signal` | `call_id`, `receiver_id`, `content` | Relays an encrypted offer, answer or candidate to another person in the call. The larger size limit for call setup applies. |
+
+Server to client:
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `group_call_ring` | `call_id`, `group_id`, `sender_id` | A call is going in one of your groups, started by `sender_id`. Also sent when you connect while one is going. Not sent to someone in another call, or who has blocked, or been blocked by, the person who started it. |
+| `group_call_state` | `call_id`, `group_id`, `participants` | Who is in the call, after you start or join it. The person who joins sends an offer to each of the others in `participants`; the others wait and answer. |
+| `group_call_joined` | `call_id`, `sender_id` | Someone joined. |
+| `group_call_left` | `call_id`, `sender_id` | Someone left, or didn't reconnect within 30 seconds of dropping. |
+| `group_call_signal` | `call_id`, `sender_id`, `content` | An encrypted setup message from `sender_id`. |
+| `group_call_ended` | `call_id`, `group_id` | The call is over. Sent to everyone in the group, so a ring stops. |
+| `group_call_hangup` | `call_id`, `reason` | A start or join was refused: `unavailable` (no such call, not a member, someone in it has blocked you or you them, or a bad ID), `busy` (you are in another call, or the group already has one) or `full` (it has 4 people). |
+
+- A group has one call at a time, and a person is in one call at a time: a group call makes you busy for one-to-one calls and the other way round.
+- A call with one person left ends after 60 seconds unless someone joins; with nobody left it ends at once.
+- A phone that drops keeps its place for 30 seconds, as in a one-to-one call.
+- There is no push wake-up for group calls yet: a member whose app is closed isn't rung, and sees the call (`group_call_ring`) when they next connect while it is going.
+
 ---
 
 ## Messages Endpoints

@@ -431,7 +431,7 @@ func sendCallEvent(to, msgType, callID, from, content, reason string) bool {
 // isCallSignal reports whether a message type may use the larger size limit.
 func isCallSignal(msgType string) bool {
 	switch msgType {
-	case "call_offer", "call_answer", "call_ice":
+	case "call_offer", "call_answer", "call_ice", "group_call_signal":
 		return true
 	}
 	return false
@@ -440,6 +440,9 @@ func isCallSignal(msgType string) bool {
 // handleCallMessage relays one call message from c. It reports false if the
 // message isn't about calls.
 func handleCallMessage(c *WSClient, in models.WSMessage) bool {
+	if isGroupCallMessage(in.Type) {
+		return handleGroupCallMessage(c, in)
+	}
 	switch in.Type {
 	case "call_offer":
 		startCall(c, in)
@@ -489,7 +492,7 @@ func startCall(c *WSClient, in models.WSMessage) {
 		unavailable()
 		return
 	}
-	if calls.forUser(c.UserID) != nil {
+	if inAnyCall(c.UserID) {
 		unavailable()
 		return
 	}
@@ -505,7 +508,7 @@ func startCall(c *WSClient, in models.WSMessage) {
 		}
 		return
 	}
-	if calls.forUser(callee) != nil {
+	if inAnyCall(callee) {
 		sendCallEvent(c.UserID, "call_busy", in.CallID, callee, "", "")
 		return
 	}
