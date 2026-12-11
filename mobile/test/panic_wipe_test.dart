@@ -130,11 +130,81 @@ void main() {
     });
   });
 
+  group('erasing', () {
+    test(
+      'every step runs even if one fails, and the first error is thrown',
+      () async {
+        final ran = <String>[];
+        await expectLater(
+          runEveryStep([
+            () async {
+              ran.add('keys');
+              throw StateError('keys');
+            },
+            () async {
+              ran.add('chats');
+              throw ArgumentError('chats');
+            },
+            () async => ran.add('account'),
+          ]),
+          throwsStateError,
+        );
+        expect(ran, ['keys', 'chats', 'account']);
+      },
+    );
+
+    AppWiper appWiper(List<String> steps, {bool disconnectFails = false}) =>
+        AppWiper(
+          otherDevices: () async => steps.add('server'),
+          disconnect: () {
+            steps.add('disconnect');
+            if (disconnectFails) throw StateError('socket');
+          },
+          erase: () async => steps.add('erase'),
+          signOut: () async => steps.add('sign out'),
+        );
+
+    test('the connection is cut before anything is erased', () async {
+      final steps = <String>[];
+      final panic = PanicWipe();
+      await panic.setOtherDevices(true);
+      await panic.wipe(appWiper(steps));
+      expect(steps, ['server', 'disconnect', 'erase', 'sign out']);
+    });
+
+    test('erases even if cutting the connection fails', () async {
+      final steps = <String>[];
+      await expectLater(
+        PanicWipe().wipe(appWiper(steps, disconnectFails: true)),
+        throwsStateError,
+      );
+      expect(steps, ['disconnect', 'erase', 'sign out']);
+    });
+
+    test('signs out even if erasing never finishes', () async {
+      final panic = PanicWipe(eraseWait: const Duration(milliseconds: 50));
+      final steps = <String>[];
+      final wiper = AppWiper(
+        otherDevices: () async {},
+        disconnect: () {},
+        erase: () => Completer<void>().future,
+        signOut: () async => steps.add('sign out'),
+      );
+      await expectLater(
+        panic.wipe(wiper).timeout(const Duration(seconds: 2)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(steps, ['sign out']);
+      expect(panic.wiping, isFalse);
+    });
+  });
+
   group('the lock screen', () {
     Future<({PanicWipe panic, List<String> wipes})> pump(
       WidgetTester tester, {
       bool on = true,
       bool askFirst = true,
+      bool wipeFails = false,
     }) async {
       final phone = StuckPhone();
       final lock = AppLock(authenticator: phone);
@@ -154,7 +224,10 @@ void main() {
           home: AppLockGate(
             lock: lock,
             panic: panic,
-            onPanicWipe: () async => wipes.add('wipe'),
+            onPanicWipe: () async {
+              wipes.add('wipe');
+              if (wipeFails) throw StateError('disk');
+            },
             child: const Scaffold(body: Text('private chats')),
           ),
         ),
@@ -191,10 +264,25 @@ void main() {
       await tester.tap(find.text('Wipe'));
       await tester.pumpAndSettle();
       expect(t.wipes, ['wipe']);
+      // Whoever holds the phone sees the same lock screen as before.
+      expect(find.text('Elephant is locked'), findsOneWidget);
       expect(
-        find.text('The chats and keys on this phone were erased.'),
+        find.text('Use your fingerprint, face or screen lock to open it.'),
         findsOneWidget,
       );
+      expect(find.textContaining('erase'), findsNothing);
+      expect(find.textContaining('Hold'), findsNothing);
+    });
+
+    testWidgets('a wipe that fails says only what a failed unlock says', (
+      tester,
+    ) async {
+      final t = await pump(tester, askFirst: false, wipeFails: true);
+      await tester.longPress(find.text('Unlock'));
+      await tester.pumpAndSettle();
+      expect(t.wipes, ['wipe']);
+      expect(find.text('That didn\'t work. Try again.'), findsOneWidget);
+      expect(find.textContaining('erase'), findsNothing);
     });
 
     testWidgets('with Ask before wiping off, holding Unlock wipes at once', (

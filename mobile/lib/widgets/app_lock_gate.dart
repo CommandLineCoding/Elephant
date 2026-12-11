@@ -29,7 +29,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   bool _autoAsked = false;
   bool _failed = false;
   bool _confirmingWipe = false;
-  bool? _wiped;
 
   @override
   void initState() {
@@ -59,7 +58,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       _autoAsked = false;
       _failed = false;
       _confirmingWipe = false;
-      _wiped = null;
       return;
     }
     if (_autoAsked) return;
@@ -83,16 +81,20 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
+  /// Afterwards the lock screen looks as it did, so whoever holds the phone
+  /// learns nothing about the wipe. A wipe that fails shows the same line as
+  /// a failed unlock.
   Future<void> _wipe() async {
-    setState(() => _confirmingWipe = false);
-    var done = true;
+    setState(() {
+      _confirmingWipe = false;
+      _failed = false;
+    });
     try {
       await widget.onPanicWipe!();
     } catch (e) {
       debugPrint("Panic wipe failed: $e");
-      done = false;
+      if (mounted) setState(() => _failed = true);
     }
-    if (mounted) setState(() => _wiped = done);
   }
 
   @override
@@ -127,7 +129,6 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
                   confirmingWipe: _confirmingWipe,
                   onConfirmWipe: _wipe,
                   onCancelWipe: () => setState(() => _confirmingWipe = false),
-                  wiped: _wiped,
                 ),
               ),
           ],
@@ -147,9 +148,6 @@ class _LockScreen extends StatelessWidget {
   final VoidCallback onConfirmWipe;
   final VoidCallback onCancelWipe;
 
-  /// Whether a wipe from this screen worked. Null if there was none.
-  final bool? wiped;
-
   const _LockScreen({
     required this.failed,
     required this.onUnlock,
@@ -157,20 +155,7 @@ class _LockScreen extends StatelessWidget {
     required this.confirmingWipe,
     required this.onConfirmWipe,
     required this.onCancelWipe,
-    required this.wiped,
   });
-
-  bool get _isError =>
-      !confirmingWipe && (wiped == false || (wiped == null && failed));
-
-  String get _message => switch (wiped) {
-    true => 'The chats and keys on this phone were erased.',
-    false => 'Couldn\'t erase everything. Hold Unlock to try again.',
-    null =>
-      failed
-          ? 'That didn\'t work. Try again.'
-          : 'Use your fingerprint, face or screen lock to open it.',
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -199,9 +184,11 @@ class _LockScreen extends StatelessWidget {
                   confirmingWipe
                       ? 'This erases your chats and encryption keys on this '
                             'phone and signs you out. It can\'t be undone.'
-                      : _message,
+                      : failed
+                      ? 'That didn\'t work. Try again.'
+                      : 'Use your fingerprint, face or screen lock to open it.',
                   style: context.text.bodyMedium?.copyWith(
-                    color: _isError
+                    color: failed && !confirmingWipe
                         ? context.colors.error
                         : context.colors.onSurfaceVariant,
                   ),

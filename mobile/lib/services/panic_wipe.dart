@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,11 +16,59 @@ abstract class Wiper {
   Future<void> signOutThisDevice();
 }
 
+/// Runs every step, even after one of them fails, then throws the first
+/// error. A wipe should erase as much as it can.
+Future<void> runEveryStep(List<Future<void> Function()> steps) async {
+  Object? first;
+  StackTrace? firstTrace;
+  for (final step in steps) {
+    try {
+      await step();
+    } catch (e, trace) {
+      debugPrint("A wipe step failed: $e");
+      first ??= e;
+      firstTrace ??= trace;
+    }
+  }
+  if (first != null) Error.throwWithStackTrace(first, firstTrace!);
+}
+
+/// A [Wiper] made of the app's own calls.
+class AppWiper implements Wiper {
+  final Future<void> Function() otherDevices;
+
+  /// Stops new messages from arriving. Runs before anything is erased, so
+  /// nothing is written back afterwards.
+  final void Function() disconnect;
+  final Future<void> Function() erase;
+  final Future<void> Function() signOut;
+
+  AppWiper({
+    required this.otherDevices,
+    required this.disconnect,
+    required this.erase,
+    required this.signOut,
+  });
+
+  @override
+  Future<void> signOutOtherDevices() => otherDevices();
+
+  @override
+  Future<void> eraseThisDevice() =>
+      runEveryStep([() async => disconnect(), erase]);
+
+  @override
+  Future<void> signOutThisDevice() => signOut();
+}
+
 /// Erases this phone's chats and keys in one step, for when there is no time
 /// to delete them one by one. Off until the person turns it on.
 class PanicWipe extends ChangeNotifier {
-  /// [serverWait] is for tests; the app uses the default.
-  PanicWipe({this.serverWait = const Duration(seconds: 4)});
+  /// [serverWait] and [eraseWait] are for tests; the app uses the defaults.
+  PanicWipe({
+    this.serverWait = const Duration(seconds: 4),
+    this.eraseWait = const Duration(seconds: 15),
+  });
 
   /// The app's setting. Not final so a test can swap in its own.
   static PanicWipe instance = PanicWipe();
@@ -30,6 +80,10 @@ class PanicWipe extends ChangeNotifier {
   /// How long the wipe waits for the server before it erases this phone
   /// anyway.
   final Duration serverWait;
+
+  /// How long erasing this phone may take before the wipe gives up on it and
+  /// signs out anyway.
+  final Duration eraseWait;
 
   bool _enabled = false;
   bool _askFirst = true;
@@ -76,8 +130,9 @@ class PanicWipe extends ChangeNotifier {
 
   /// Signs out the other devices if the person asked for it, then erases this
   /// phone and signs out. The server goes first because it needs this
-  /// phone's sign-in. If it can't be reached in [serverWait], that step is
-  /// skipped: the phone is erased either way.
+  /// phone to still be signed in. If it can't be reached in [serverWait],
+  /// that step is skipped: the phone is erased either way. Signing out runs
+  /// even if erasing fails or takes longer than [eraseWait].
   Future<void> wipe(Wiper wiper) async {
     if (_wiping) return;
     _wiping = true;
@@ -91,7 +146,7 @@ class PanicWipe extends ChangeNotifier {
         }
       }
       try {
-        await wiper.eraseThisDevice();
+        await wiper.eraseThisDevice().timeout(eraseWait);
       } finally {
         await wiper.signOutThisDevice();
       }

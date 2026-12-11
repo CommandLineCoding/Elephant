@@ -41,33 +41,24 @@ Future<void> signOut(BuildContext context, {NavigatorState? navigator}) async {
 
 /// Runs a panic wipe with the app's real steps. [navigator] is for callers
 /// above the app's navigator, like the lock screen.
-Future<void> panicWipe(BuildContext context, {NavigatorState? navigator}) =>
-    PanicWipe.instance.wipe(
-      _AppWiper(context, navigator ?? Navigator.of(context)),
-    );
-
-class _AppWiper implements Wiper {
-  final BuildContext context;
-  final NavigatorState navigator;
-  final AuthState auth;
-
-  _AppWiper(this.context, this.navigator) : auth = context.read<AuthState>();
-
-  @override
-  Future<void> signOutOtherDevices() =>
-      const ServerSignedInDevicesApi().signOutOthers();
-
-  @override
-  Future<void> eraseThisDevice() => auth.eraseThisDevice();
-
-  @override
-  Future<void> signOutThisDevice() async {
-    if (context.mounted) {
-      await signOut(context, navigator: navigator);
-    } else {
-      await auth.logout();
-    }
-  }
+Future<void> panicWipe(BuildContext context, {NavigatorState? navigator}) {
+  navigator ??= Navigator.of(context);
+  final auth = context.read<AuthState>();
+  final connection = context.read<ChatConnectionController>();
+  return PanicWipe.instance.wipe(
+    AppWiper(
+      otherDevices: const ServerSignedInDevicesApi().signOutOthers,
+      disconnect: connection.disconnectWebSocket,
+      erase: auth.eraseThisDevice,
+      signOut: () async {
+        if (context.mounted) {
+          await signOut(context, navigator: navigator);
+        } else {
+          await auth.logout();
+        }
+      },
+    ),
+  );
 }
 
 /// Asks the user to type their username, deletes the account and signs out.
