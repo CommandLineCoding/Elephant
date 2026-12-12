@@ -118,11 +118,9 @@ class _PrivacySecuritySettingsPageState
     if (PanicWipe.instance.askFirst) {
       final confirmed = await confirmAction(
         context,
-        title: 'Wipe this phone?',
-        message:
-            'This erases your chats and encryption keys on this phone and '
-            'signs you out. It can\'t be undone.',
-        confirmLabel: 'Wipe',
+        title: PanicWipe.confirmTitle,
+        message: PanicWipe.confirmMessage,
+        confirmLabel: PanicWipe.confirmLabel,
         destructive: true,
       );
       if (!confirmed || !mounted) return;

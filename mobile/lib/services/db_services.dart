@@ -15,8 +15,17 @@ class DatabaseHelper {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   static const String _dbName = 'secure_chat.db';
+  static const int _version = 15;
 
   DatabaseHelper._init();
+
+  /// Lets a test stand in its own database; null goes back to the real one.
+  @visibleForTesting
+  static void useForTests(Database? db) => _database = db;
+
+  /// Creates every table in [db], as a new install does. For tests.
+  @visibleForTesting
+  Future<void> createTablesForTests(Database db) => _createDB(db, _version);
 
   /// Opens the database once. Concurrent first callers share the same
   /// future, so the encryption key is only ever generated once.
@@ -89,7 +98,7 @@ class DatabaseHelper {
   Future<Database> _open(String path, String password) {
     return openDatabase(
       path,
-      version: 15,
+      version: _version,
       password: password,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,

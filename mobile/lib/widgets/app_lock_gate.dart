@@ -175,15 +175,16 @@ class _LockScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: Insets.lg),
                 Text(
-                  confirmingWipe ? 'Wipe this phone?' : 'Elephant is locked',
+                  confirmingWipe
+                      ? PanicWipe.confirmTitle
+                      : 'Elephant is locked',
                   style: context.text.headlineSmall,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: Insets.sm),
                 Text(
                   confirmingWipe
-                      ? 'This erases your chats and encryption keys on this '
-                            'phone and signs you out. It can\'t be undone.'
+                      ? PanicWipe.confirmMessage
                       : failed
                       ? 'That didn\'t work. Try again.'
                       : 'Use your fingerprint, face or screen lock to open it.',
@@ -211,7 +212,7 @@ class _LockScreen extends StatelessWidget {
                           foregroundColor: context.colors.onError,
                         ),
                         onPressed: onConfirmWipe,
-                        child: const Text('Wipe'),
+                        child: const Text(PanicWipe.confirmLabel),
                       ),
                     ],
                   )

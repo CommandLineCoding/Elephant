@@ -121,6 +121,17 @@ void main() {
       expect(wiper.steps, ['server', 'erase', 'sign out']);
     });
 
+    testWidgets('gives the server two seconds at most', (tester) async {
+      final panic = PanicWipe();
+      await panic.setOtherDevices(true);
+      final wiper = FakeWiper()..server = () => Completer<void>().future;
+      unawaited(panic.wipe(wiper));
+      await tester.pump(const Duration(milliseconds: 1900));
+      expect(wiper.steps, ['server']);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(wiper.steps, ['server', 'erase', 'sign out']);
+    });
+
     test('signs out even if erasing fails, and says it failed', () async {
       final wiper = FakeWiper()..eraseFails = true;
       final panic = PanicWipe();
@@ -252,6 +263,7 @@ void main() {
       await tester.longPress(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('Wipe this phone?'), findsOneWidget);
+      expect(find.textContaining('This can\'t be undone.'), findsOneWidget);
       expect(t.wipes, isEmpty);
 
       await tester.tap(find.text('Cancel'));
@@ -261,7 +273,7 @@ void main() {
 
       await tester.longPress(find.text('Unlock'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Wipe'));
+      await tester.tap(find.text('Wipe this phone'));
       await tester.pumpAndSettle();
       expect(t.wipes, ['wipe']);
       // Whoever holds the phone sees the same lock screen as before.
@@ -351,6 +363,8 @@ void main() {
       await tester.tap(find.text('Wipe now'));
       await tester.pumpAndSettle();
       expect(find.text('Wipe this phone?'), findsOneWidget);
+      expect(find.textContaining('This can\'t be undone.'), findsOneWidget);
+      expect(find.text('Wipe this phone'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(find.text('Wipe this phone?'), findsNothing);

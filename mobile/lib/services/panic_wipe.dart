@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The steps of a panic wipe. A class so a test can stand in for them.
@@ -31,6 +33,55 @@ Future<void> runEveryStep(List<Future<void> Function()> steps) async {
     }
   }
   if (first != null) Error.throwWithStackTrace(first, firstTrace!);
+}
+
+/// The saved settings a wipe keeps: how this phone is set up, nothing about
+/// the account or its chats. Every other key is removed, so a setting added
+/// later is erased unless it is listed here.
+const phoneSettings = {
+  'app_theme',
+  'reduce_motion',
+  'message_text_size',
+  'chat_wallpaper',
+  'link_previews',
+  'unarchive_on_message',
+  'app_lock',
+  'app_lock_after_seconds',
+  'screen_security',
+  'incognito_keyboard',
+  'asked_bluetooth_connect',
+  'push_enabled',
+  'push_enabled_at',
+  'push_show_names',
+  // Signing out uses it to take this phone off the server's push list, and
+  // then forgets it.
+  'push_endpoint',
+  'panic_wipe',
+  'panic_wipe_ask_first',
+  'panic_wipe_other_devices',
+};
+
+/// Removes every saved setting except [phoneSettings].
+Future<void> forgetAccountSettings() async {
+  final prefs = await SharedPreferences.getInstance();
+  for (final key in prefs.getKeys().difference(phoneSettings)) {
+    await prefs.remove(key);
+  }
+}
+
+/// The app's cache folder. Not final so a test can point it elsewhere.
+@visibleForTesting
+Future<Directory> Function() cacheFolder = getTemporaryDirectory;
+
+/// Empties the cache folder. An export handed to the share sheet is written
+/// there, and stays until the system needs the space.
+Future<void> emptyCache() async {
+  final folder = await cacheFolder();
+  if (!await folder.exists()) return;
+  await runEveryStep([
+    for (final entry in await folder.list().toList())
+      () => entry.delete(recursive: true),
+  ]);
 }
 
 /// A [Wiper] made of the app's own calls.
@@ -66,7 +117,7 @@ class AppWiper implements Wiper {
 class PanicWipe extends ChangeNotifier {
   /// [serverWait] and [eraseWait] are for tests; the app uses the defaults.
   PanicWipe({
-    this.serverWait = const Duration(seconds: 4),
+    this.serverWait = const Duration(seconds: 2),
     this.eraseWait = const Duration(seconds: 15),
   });
 
@@ -76,6 +127,13 @@ class PanicWipe extends ChangeNotifier {
   static const _enabledKey = 'panic_wipe';
   static const _askFirstKey = 'panic_wipe_ask_first';
   static const _otherDevicesKey = 'panic_wipe_other_devices';
+
+  /// The question before a wipe, the same in settings and on the lock screen.
+  static const confirmTitle = 'Wipe this phone?';
+  static const confirmMessage =
+      'This can\'t be undone. Your chats, encryption keys and saved account '
+      'on this phone are erased, and you\'re signed out.';
+  static const confirmLabel = 'Wipe this phone';
 
   /// How long the wipe waits for the server before it erases this phone
   /// anyway.

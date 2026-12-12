@@ -525,13 +525,16 @@ class AuthState extends ChangeNotifier {
     return null;
   }
 
-  /// Erases this device's keys and chat cache, and forgets who signed in
-  /// last. Each step is tried even if one before it fails; the first error is
-  /// thrown at the end. The caller then signs out as usual.
+  /// Erases this device's keys and chat cache, forgets who signed in last,
+  /// and removes the account's saved settings and the cache folder. Each
+  /// step is tried even if one before it fails; the first error is thrown at
+  /// the end. The caller then signs out as usual.
   Future<void> eraseThisDevice() => runEveryStep([
     SignalService().wipeLocalKeys,
     DatabaseHelper.instance.wipeChatData,
     () => _storage.delete(key: "last_user_id"),
+    forgetAccountSettings,
+    emptyCache,
   ]);
 
   void logoutSilently() {
