@@ -14,6 +14,7 @@ import 'package:mobile/services/statuses.dart';
 import 'package:mobile/services/chat_folders.dart';
 import 'package:mobile/services/chat_appearance.dart';
 import 'package:mobile/services/drafts.dart';
+import 'package:mobile/services/panic_wipe.dart';
 import 'package:mobile/services/nicknames.dart';
 import 'package:mobile/services/peer_profiles.dart';
 import 'package:mobile/services/privacy_settings.dart';
@@ -517,14 +518,24 @@ class AuthState extends ChangeNotifier {
         fallback: "Couldn't delete your account.",
       );
     }
-    await SignalService().wipeLocalKeys();
-    await DatabaseHelper.instance.wipeChatData();
-    await _storage.delete(key: "last_user_id");
+    await eraseThisDevice();
     // The server removed the endpoint with the account. Forget it here, so
     // signing out doesn't try to remove it with a token that's now invalid.
     await PushPrefs.setEndpoint(null);
     return null;
   }
+
+  /// Erases this device's keys and chat cache, forgets who signed in last,
+  /// and removes the account's saved settings and the cache folder. Each
+  /// step is tried even if one before it fails; the first error is thrown at
+  /// the end. The caller then signs out as usual.
+  Future<void> eraseThisDevice() => runEveryStep([
+    SignalService().wipeLocalKeys,
+    DatabaseHelper.instance.wipeChatData,
+    () => _storage.delete(key: "last_user_id"),
+    forgetAccountSettings,
+    emptyCache,
+  ]);
 
   void logoutSilently() {
     if (_token != null) {

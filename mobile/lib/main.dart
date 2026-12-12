@@ -11,6 +11,7 @@ import 'core/constants.dart';
 import 'services/auth_service.dart';
 import 'services/push/push_service.dart';
 import 'services/app_lock.dart';
+import 'services/panic_wipe.dart';
 import 'services/db_services.dart';
 import 'services/expiry_sweeper.dart';
 import 'services/chat_appearance.dart';
@@ -19,6 +20,7 @@ import 'services/statuses.dart';
 import 'services/screen_security.dart';
 import 'pages/auth/login_page.dart';
 import 'pages/home/home_page.dart';
+import 'pages/settings/accounts.dart' show panicWipe;
 import 'controllers/auth_state.dart';
 
 import 'controllers/chat/active_chat_controller.dart';
@@ -53,6 +55,7 @@ Future<void> main(List<String> args) async {
 
   await ScreenSecurity.load();
   await AppLock.instance.load();
+  await PanicWipe.instance.load();
   await PrivacySettings.instance.loadLocal();
   await ChatAppearance.instance.load();
   await MotionSettings.instance.load();
@@ -198,7 +201,14 @@ class MyApp extends StatelessWidget {
                     : theme,
                 child: AnnotatedRegion<SystemUiOverlayStyle>(
                   value: theme.appBarTheme.systemOverlayStyle!,
-                  child: AppLockGate(child: child!),
+                  child: AppLockGate(
+                    // The lock screen sits above the app's navigator.
+                    onPanicWipe: () => panicWipe(
+                      context,
+                      navigator: appNavigatorKey.currentState,
+                    ),
+                    child: child!,
+                  ),
                 ),
               ),
             );
