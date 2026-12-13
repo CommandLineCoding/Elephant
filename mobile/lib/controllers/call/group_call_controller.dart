@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -33,6 +34,9 @@ class GroupCallPeer {
   final String id;
   String name;
   PeerLink link = PeerLink.connecting;
+
+  /// Whether they are talking now.
+  bool speaking = false;
 
   GroupCallPeer(this.id, this.name);
 }
@@ -69,6 +73,9 @@ class GroupCallController extends ChangeNotifier {
   final Duration connectTimeout;
   final Duration endedFor;
 
+  /// How often the loudness is read, to show who is speaking.
+  final Duration levelEvery;
+
   /// Where the calls are kept for the chat and the list of calls.
   final CallLog log;
 
@@ -85,6 +92,7 @@ class GroupCallController extends ChangeNotifier {
     this.onIncoming,
     this.connectTimeout = const Duration(seconds: 30),
     this.endedFor = const Duration(seconds: 2),
+    this.levelEvery = const Duration(milliseconds: 400),
     CallLog? log,
   }) : log = log ?? CallLog.instance;
 
@@ -135,6 +143,20 @@ class GroupCallController extends ChangeNotifier {
   bool get isShowing => phase != GroupCallPhase.idle;
 
   bool get isFull => peers.length + 1 >= maxParticipants;
+
+  /// Whether we are talking now. Never while muted.
+  bool speaking = false;
+
+  /// Quieter than this is not speech: the line's own noise.
+  static const speechLevel = 0.02;
+
+  /// Polls that stay quiet before someone stops showing as speaking, so a
+  /// pause between words doesn't make the ring flicker.
+  static const _quietPolls = 2;
+
+  Timer? _levelTimer;
+  final Map<String, int> _quiet = {};
+  bool _reading = false;
 
   /// The most people in one call.
   static const maxParticipants = 4;
@@ -455,6 +477,7 @@ class GroupCallController extends ChangeNotifier {
     if (existing != null) return existing;
     final media = createMedia();
     _media[peerId] = media;
+    _levelTimer ??= Timer.periodic(levelEvery, (_) => unawaited(_readLevels()));
     _timers[peerId] = Timer(connectTimeout, () => _peerFailed(peerId));
     await media.open(
       iceServers: _servers,
@@ -609,7 +632,57 @@ class GroupCallController extends ChangeNotifier {
 
   // --- Ending ---
 
+  /// Reads how loud each connection is and updates who shows as speaking.
+  Future<void> _readLevels() async {
+    if (_reading || !isActive) return;
+    _reading = true;
+    try {
+      var changed = false;
+      var mine = 0.0;
+      for (final entry in _media.entries.toList()) {
+        final levels = await entry.value.levels();
+        if (!isActive) return;
+        mine = math.max(mine, levels.sent);
+        final peer = peers[entry.key];
+        if (peer == null) continue;
+        final now = _holds(peer.speaking, levels.heard, entry.key);
+        if (now != peer.speaking) {
+          peer.speaking = now;
+          changed = true;
+        }
+      }
+      final me = _holds(speaking, muted ? 0 : mine, 'me');
+      if (me != speaking) {
+        speaking = me;
+        changed = true;
+      }
+      if (changed) notifyListeners();
+    } finally {
+      _reading = false;
+    }
+  }
+
+  /// Whether someone shows as speaking: while it is loud, and for a moment
+  /// after.
+  bool _holds(bool speakingNow, double level, String who) {
+    if (level >= speechLevel) {
+      _quiet[who] = 0;
+      return true;
+    }
+    if (!speakingNow) return false;
+    final quiet = (_quiet[who] ?? 0) + 1;
+    _quiet[who] = quiet;
+    return quiet < _quietPolls;
+  }
+
   void _stopAll() {
+    _levelTimer?.cancel();
+    _levelTimer = null;
+    _quiet.clear();
+    speaking = false;
+    for (final peer in peers.values) {
+      peer.speaking = false;
+    }
     for (final id in _media.keys.toList()) {
       _closePeer(id);
     }

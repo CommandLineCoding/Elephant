@@ -27,6 +27,12 @@ class FakeMedia implements CallMedia {
   bool cameraOn = true;
   @override
   bool frontCamera = true;
+
+  /// How loud the call is; tests of the speaking indicator set this.
+  AudioLevels levelsValue = AudioLevels.silent;
+  @override
+  Future<AudioLevels> levels() async => levelsValue;
+
   /// The pictures the screen draws; tests that show video set this.
   VideoFeeds? feedsValue;
   @override

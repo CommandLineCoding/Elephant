@@ -191,7 +191,12 @@ class _GroupCallPageState extends State<GroupCallPage> {
       return const SizedBox.shrink();
     }
     final tiles = <Widget>[
-      _PersonTile(name: 'You', seed: 'me', note: _call.muted ? 'Muted' : null),
+      _PersonTile(
+        name: 'You',
+        seed: 'me',
+        note: _call.muted ? 'Muted' : null,
+        speaking: _call.speaking,
+      ),
       for (final peer in _call.peers.values)
         _PersonTile(
           name: peer.name.isEmpty ? 'Someone' : peer.name,
@@ -202,6 +207,7 @@ class _GroupCallPageState extends State<GroupCallPage> {
             PeerLink.failed => "Couldn't connect",
           },
           failed: peer.link == PeerLink.failed,
+          speaking: peer.speaking,
         ),
     ];
     return Center(
@@ -220,24 +226,40 @@ class _PersonTile extends StatelessWidget {
   final String seed;
   final String? note;
   final bool failed;
+  final bool speaking;
 
   const _PersonTile({
     required this.name,
     required this.seed,
     this.note,
     this.failed = false,
+    this.speaking = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: note == null ? name : '$name, $note',
+      label: [name, if (speaking) 'speaking', ?note].join(', '),
       excludeSemantics: true,
       child: SizedBox(
         width: 120,
         child: Column(
           children: [
-            ElephantAvatar(name: name, seed: seed, size: 84),
+            // A ring while they talk. It doesn't animate, so it also suits
+            // people who turned motion off.
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: speaking
+                      ? const Color(0xFF4ADE80)
+                      : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+              child: ElephantAvatar(name: name, seed: seed, size: 84),
+            ),
             const SizedBox(height: Insets.sm),
             Text(
               name,

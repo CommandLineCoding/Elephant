@@ -8,6 +8,17 @@ import 'bluetooth_access.dart';
 /// Where the audio connection stands.
 enum MediaState { connecting, connected, disconnected, failed }
 
+/// How loud the call is right now, from 0 (silence) to 1: what we hear from
+/// the other person and what our microphone picks up.
+class AudioLevels {
+  final double heard;
+  final double sent;
+
+  const AudioLevels(this.heard, this.sent);
+
+  static const silent = AudioLevels(0, 0);
+}
+
 /// Where a call's sound can play.
 enum AudioOutputKind {
   /// The phone's earpiece, held to the ear.
@@ -141,6 +152,9 @@ abstract class CallMedia {
   void setMuted(bool muted);
 
   Future<void> setSpeaker(bool on);
+
+  /// How loud the sound is now. Quiet (both 0) when it can't be read.
+  Future<AudioLevels> levels();
 
   /// The places the sound can play now: the phone, the speaker, and any
   /// headset that is connected.
@@ -318,6 +332,31 @@ class WebRtcCallMedia implements CallMedia {
 
   @override
   Future<void> setSpeaker(bool on) => Helper.setSpeakerphoneOn(on);
+
+  @override
+  Future<AudioLevels> levels() async {
+    final pc = _pc;
+    if (pc == null) return AudioLevels.silent;
+    try {
+      var heard = 0.0;
+      var sent = 0.0;
+      for (final report in await pc.getStats()) {
+        final values = report.values;
+        if ((values['kind'] ?? values['mediaType']) != 'audio') continue;
+        final level = values['audioLevel'];
+        if (level is! num) continue;
+        if (report.type == 'inbound-rtp') {
+          heard = level.toDouble() > heard ? level.toDouble() : heard;
+        } else if (report.type == 'media-source') {
+          sent = level.toDouble() > sent ? level.toDouble() : sent;
+        }
+      }
+      return AudioLevels(heard, sent);
+    } catch (e) {
+      debugPrint("Couldn't read the call's sound level: $e");
+      return AudioLevels.silent;
+    }
+  }
 
   @override
   Future<List<AudioOutput>> outputs() async => audioOutputsFrom([
