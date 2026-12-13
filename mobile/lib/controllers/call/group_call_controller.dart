@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../services/calls/call_log.dart';
 import '../../services/calls/call_media.dart';
 import '../../services/calls/call_sounds.dart';
 
@@ -68,6 +69,9 @@ class GroupCallController extends ChangeNotifier {
   final Duration connectTimeout;
   final Duration endedFor;
 
+  /// Where the calls are kept for the chat and the list of calls.
+  final CallLog log;
+
   GroupCallController({
     required this.createMedia,
     required this.sounds,
@@ -81,7 +85,8 @@ class GroupCallController extends ChangeNotifier {
     this.onIncoming,
     this.connectTimeout = const Duration(seconds: 30),
     this.endedFor = const Duration(seconds: 2),
-  });
+    CallLog? log,
+  }) : log = log ?? CallLog.instance;
 
   static bool _never() => false;
 
@@ -115,6 +120,12 @@ class GroupCallController extends ChangeNotifier {
   final Map<String, Timer> _timers = {};
   final Set<String> _declined = {};
   List<Map<String, dynamic>> _servers = const [];
+
+  // What the call history needs to know about the call we are in or rung for.
+  bool _outgoing = false;
+  bool _sawOthers = false;
+  bool _recorded = false;
+  DateTime? _startedAt;
   Timer? _endedTimer;
 
   bool get isActive =>
@@ -142,6 +153,8 @@ class GroupCallController extends ChangeNotifier {
     final busy = _busyMessage();
     if (busy != null) return busy;
     _reset();
+    _outgoing = true;
+    _startedAt = DateTime.now();
     final id = const Uuid().v4();
     callId = id;
     groupId = group.toLowerCase();
@@ -165,6 +178,7 @@ class GroupCallController extends ChangeNotifier {
     final busy = _busyMessage();
     if (busy != null) return busy;
     _reset();
+    _startedAt = DateTime.now();
     callId = id;
     groupId = group.toLowerCase();
     groupName = name;
@@ -202,6 +216,7 @@ class GroupCallController extends ChangeNotifier {
   void decline() {
     final id = callId;
     if (phase != GroupCallPhase.incoming || id == null) return;
+    _logCall(CallOutcome.declined);
     _dismissRing(id);
   }
 
@@ -219,7 +234,10 @@ class GroupCallController extends ChangeNotifier {
     if (id != null && isActive) {
       send({'type': 'group_call_leave', 'call_id': id});
     }
-    await _finish('You left the call');
+    await _finish(
+      'You left the call',
+      outcome: connectedAt == null ? CallOutcome.cancelled : null,
+    );
   }
 
   String? _busyMessage() {
@@ -307,6 +325,7 @@ class GroupCallController extends ChangeNotifier {
     if (isShowing || inOtherCall() || _declined.contains(id)) return;
 
     _reset();
+    _startedAt = DateTime.now();
     callId = id;
     groupId = group;
     starterId = from;
@@ -380,6 +399,7 @@ class GroupCallController extends ChangeNotifier {
       return;
     }
     if (phase == GroupCallPhase.incoming) {
+      _logCall(CallOutcome.missed);
       unawaited(sounds.stop());
       _resetState();
       phase = GroupCallPhase.idle;
@@ -396,13 +416,14 @@ class GroupCallController extends ChangeNotifier {
       'busy' => "You're already in a call, or this group has one",
       _ => "Couldn't join the call",
     };
-    await _finish(text);
+    await _finish(text, outcome: CallOutcome.failed);
   }
 
   // --- Setting up the connection to each person ---
 
   void _addPeer(String id) {
     if (peers.containsKey(id)) return;
+    _sawOthers = true;
     final peer = GroupCallPeer(id, '');
     peers[id] = peer;
     unawaited(
@@ -600,8 +621,16 @@ class GroupCallController extends ChangeNotifier {
     unawaited(sounds.inCall(false));
   }
 
-  Future<void> _finish(String text) async {
+  Future<void> _finish(String text, {CallOutcome? outcome}) async {
     if (!isActive) return;
+    _logCall(
+      outcome ??
+          (connectedAt == null
+              ? CallOutcome.failed
+              : _outgoing && !_sawOthers
+              ? CallOutcome.noAnswer
+              : CallOutcome.answered),
+    );
     _stopAll();
     phase = GroupCallPhase.ended;
     endedText = text;
@@ -627,10 +656,38 @@ class GroupCallController extends ChangeNotifier {
     speaker = true;
     connectedAt = null;
     endedText = null;
+    _outgoing = false;
+    _sawOthers = false;
+    _recorded = false;
+    _startedAt = null;
     peers.clear();
     _media.clear();
     _remoteReady.clear();
     _pendingIce.clear();
+  }
+
+  /// Adds this call to the history, once.
+  void _logCall(CallOutcome outcome) {
+    final id = callId;
+    final group = groupId;
+    if (id == null || group == null || _recorded) return;
+    _recorded = true;
+    final now = DateTime.now();
+    unawaited(
+      log.add(
+        CallLogEntry(
+          id: id,
+          chatId: group,
+          outgoing: _outgoing,
+          outcome: outcome,
+          startedAt: _startedAt ?? now,
+          duration: outcome == CallOutcome.answered && connectedAt != null
+              ? now.difference(connectedAt!)
+              : Duration.zero,
+          group: true,
+        ),
+      ),
+    );
   }
 
   void _reset() {

@@ -11,6 +11,7 @@ class GroupHarness {
   final sent = <Map<String, dynamic>>[];
   final medias = <FakeMedia>[];
   final sounds = FakeSounds();
+  final log = MemoryLog();
   List<Map<String, dynamic>>? servers = [
     {
       'urls': ['stun:stun.example.org'],
@@ -48,6 +49,7 @@ class GroupHarness {
       myId: () => 'me',
       inOtherCall: () => inOtherCall,
       onIncoming: () => incomingShown++,
+      log: log,
       connectTimeout: connectTimeout,
       endedFor: const Duration(milliseconds: 50),
     );

@@ -43,6 +43,9 @@ class CallLogEntry {
   /// Whether the call had video, not just voice.
   final bool video;
 
+  /// Whether it was a call in a group, kept under the group's id.
+  final bool group;
+
   const CallLogEntry({
     required this.id,
     required this.chatId,
@@ -51,6 +54,7 @@ class CallLogEntry {
     required this.startedAt,
     this.duration = Duration.zero,
     this.video = false,
+    this.group = false,
   });
 
   bool get isMissed => !outgoing && outcome == CallOutcome.missed;
@@ -58,8 +62,16 @@ class CallLogEntry {
   /// What the chat shows for this call, e.g. "Voice call · 3:12" or
   /// "Missed video call".
   String get label {
-    final kind = video ? 'video' : 'voice';
-    final title = video ? 'Video call' : 'Voice call';
+    final kind = group
+        ? 'group'
+        : video
+        ? 'video'
+        : 'voice';
+    final title = group
+        ? 'Group call'
+        : video
+        ? 'Video call'
+        : 'Voice call';
     switch (outcome) {
       case CallOutcome.answered:
         return '$title · ${formatCallDuration(duration)}';
@@ -88,6 +100,7 @@ class CallLogEntry {
     'started_at': startedAt.millisecondsSinceEpoch,
     'duration_seconds': duration.inSeconds,
     'video': video ? 1 : 0,
+    'group_call': group ? 1 : 0,
   };
 
   static CallLogEntry fromRow(Map<String, dynamic> row) => CallLogEntry(
@@ -101,6 +114,7 @@ class CallLogEntry {
     startedAt: DateTime.fromMillisecondsSinceEpoch(row['started_at'] as int),
     duration: Duration(seconds: row['duration_seconds'] as int),
     video: row['video'] == 1,
+    group: row['group_call'] == 1,
   );
 }
 
