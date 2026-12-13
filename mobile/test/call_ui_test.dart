@@ -281,6 +281,82 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     });
 
+    testWidgets('a group chat offers to join a call that is going', (
+      tester,
+    ) async {
+      final g = GroupHarness();
+      GroupCallController.instance = g.call;
+      await tester.runAsync(() => g.ring('c7', group: 'u-bob'));
+      g.call.decline();
+      await showChat(tester, isGroup: true);
+      expect(find.text('A group call is going'), findsOneWidget);
+
+      await tester.tap(find.text('Join'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(g.sentOf('group_call_join').single['call_id'], 'c7');
+      await tester.runAsync(() => g.call.leave());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
+    testWidgets('a group chat has no join bar when no call is going', (
+      tester,
+    ) async {
+      GroupCallController.instance = GroupHarness().call;
+      await showChat(tester, isGroup: true);
+      expect(find.text('A group call is going'), findsNothing);
+    });
+
+    testWidgets('group calls show in the group chat', (tester) async {
+      CallLog.instance.debugSet('u-bob', [
+        CallLogEntry(
+          id: 'g1',
+          chatId: 'u-bob',
+          outgoing: true,
+          outcome: CallOutcome.answered,
+          startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+          duration: const Duration(seconds: 75),
+          group: true,
+        ),
+      ]);
+      await showChat(tester, isGroup: true);
+      expect(find.text('Group call · 1:15'), findsOneWidget);
+    });
+
+    testWidgets('tapping a group call in the chat starts a group call', (
+      tester,
+    ) async {
+      final g = GroupHarness();
+      GroupCallController.instance = g.call;
+      CallLog.instance.debugSet('u-bob', [
+        CallLogEntry(
+          id: 'g1',
+          chatId: 'u-bob',
+          outgoing: false,
+          outcome: CallOutcome.missed,
+          startedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+          group: true,
+        ),
+      ]);
+      await showChat(tester, isGroup: true);
+      await tester.tap(find.text('Missed group call'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(g.sentOf('group_call_start'), hasLength(1));
+      await tester.runAsync(() => g.call.leave());
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
     testWidgets('a direct chat has a video call button too', (tester) async {
       await showChat(tester);
       expect(find.byTooltip('Video call'), findsOneWidget);
