@@ -454,3 +454,88 @@ func TestSomeoneInAOneToOneCallCannotStartOrJoinAGroupCall(t *testing.T) {
 		t.Errorf("joining from a 1:1 call: %v", got)
 	}
 }
+
+// pingsEventually waits for the pings sent so far to be exactly want: pushes
+// are sent while the members are being rung, so give them a moment.
+func pingsEventually(t *testing.T, pinged func() []string, want ...string) {
+	t.Helper()
+	var got []string
+	for i := 0; i < 40; i++ {
+		got = pinged()
+		if strings.Join(got, ",") == strings.Join(want, ",") {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Errorf("pings sent: %v, want %v", got, want)
+}
+
+func TestAMemberWhoseAppIsClosedIsWokenWithAPush(t *testing.T) {
+	groupWith(t, map[string][]string{"pw-g": {"pw-a", "pw-b", "pw-away", "pw-nopush", "pw-blocked"}})
+	setBlocks(t, [2]string{"pw-blocked", "pw-a"})
+	pinged := withPush(t, "pw-b", "pw-away", "pw-blocked")
+	a, b := connect(t, "pw-a"), connect(t, "pw-b")
+
+	startGroup(a, t, "pw1", "pw-g")
+	a.read(t, "group_call_state")
+	b.read(t, "group_call_ring")
+	// Only the member who is away and can be woken: not the one already rung,
+	// the one with no way to be woken, or the one who blocked the starter.
+	pingsEventually(t, pinged, "pw-away")
+}
+
+func TestAMemberWokenByAPushIsRungWhenTheyConnect(t *testing.T) {
+	groupWith(t, map[string][]string{"pc-g": {"pc-a", "pc-away"}})
+	withPush(t, "pc-away")
+	a := connect(t, "pc-a")
+	startGroup(a, t, "pc1", "pc-g")
+	a.read(t, "group_call_state")
+
+	away := connect(t, "pc-away") // the app opened from the notification
+	if ring := away.read(t, "group_call_ring"); ring["call_id"] != "pc1" || ring["sender_id"] != "pc-a" {
+		t.Errorf("the woken member was told %v", ring)
+	}
+}
+
+func TestPendingGroupCall(t *testing.T) {
+	ctx := context.Background()
+	groupWith(t, map[string][]string{"pg-g": {"pg-a", "pg-away", "pg-blocker", "pg-busy"}})
+	setBlocks(t, [2]string{"pg-blocker", "pg-a"})
+	friends(t, "pg-busy", "pg-x")
+	a := connect(t, "pg-a")
+	busy, x := connect(t, "pg-busy"), connect(t, "pg-x")
+
+	if _, _, _, ok := PendingGroupCall(ctx, "pg-away"); ok {
+		t.Fatal("a call is pending before anyone started one")
+	}
+
+	startGroup(a, t, "pg1", "pg-g")
+	a.read(t, "group_call_state")
+
+	id, group, starter, ok := PendingGroupCall(ctx, "pg-away")
+	if !ok || id != "pg1" || group != "pg-g" || starter != "pg-a" {
+		t.Errorf("the member who is away was told %q %q %q %v", id, group, starter, ok)
+	}
+	for who, why := range map[string]string{
+		"pg-a":       "the person in the call",
+		"pg-outside": "someone who isn't in the group",
+		"pg-blocker": "someone who blocked the starter",
+	} {
+		if _, _, _, ok := PendingGroupCall(ctx, who); ok {
+			t.Errorf("%s was told of the call (%s)", who, why)
+		}
+	}
+	// Someone busy in a one-to-one call isn't told either.
+	offer(busy, t, "pg-1to1", "pg-x", "x")
+	x.read(t, "call_offer")
+	if _, _, _, ok := PendingGroupCall(ctx, "pg-busy"); ok {
+		t.Error("someone in another call was told of the call")
+	}
+
+	// Once the call has ended there is nothing pending.
+	leaveGroup(a, t, "pg1")
+	a.read(t, "group_call_ended")
+	if _, _, _, ok := PendingGroupCall(ctx, "pg-away"); ok {
+		t.Error("an ended call is still pending")
+	}
+}

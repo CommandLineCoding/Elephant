@@ -28,19 +28,32 @@ func HandleICEServers(w http.ResponseWriter, r *http.Request) {
 func HandlePendingCall(w http.ResponseWriter, r *http.Request) {
 	uid, _ := r.Context().Value(middlewares.UserIDKey).(string)
 	callID, callerID, ok := services.PendingCall(uid)
+	groupID, groupName := "", ""
 	if !ok {
-		writeJSON(w, http.StatusOK, models.JSONResponse{Success: true})
-		return
+		// No one-to-one call: a call going in one of the person's groups.
+		callID, groupID, callerID, ok = services.PendingGroupCall(r.Context(), uid)
+		if !ok {
+			writeJSON(w, http.StatusOK, models.JSONResponse{Success: true})
+			return
+		}
+		if group, err := repository.NewGroupRepository().GetByID(r.Context(), groupID); err == nil && group != nil {
+			groupName = group.Name
+		}
 	}
 	name := ""
 	if caller, err := repository.NewUserRepository().FindByID(r.Context(), callerID); err == nil && caller != nil {
 		name = caller.DisplayName
 	}
-	writeJSON(w, http.StatusOK, models.JSONResponse{Success: true, Data: map[string]string{
+	data := map[string]string{
 		"call_id":             callID,
 		"caller_id":           callerID,
 		"caller_display_name": name,
-	}})
+	}
+	if groupID != "" {
+		data["group_id"] = groupID
+		data["group_name"] = groupName
+	}
+	writeJSON(w, http.StatusOK, models.JSONResponse{Success: true, Data: data})
 }
 
 // HandleDeclineCall handles POST /api/calls/{id}/decline: the callee turns

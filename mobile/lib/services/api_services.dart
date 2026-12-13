@@ -9,11 +9,20 @@ class PendingCall {
   final String callerId;
   final String callerName;
 
+  /// Set when the call is in a group: its id, and its name (empty when the
+  /// server couldn't say).
+  final String? groupId;
+  final String groupName;
+
   const PendingCall({
     required this.id,
     required this.callerId,
     required this.callerName,
+    this.groupId,
+    this.groupName = '',
   });
+
+  bool get isGroup => groupId != null;
 
   /// Reads `GET /api/calls/pending`; null when nothing is ringing.
   static PendingCall? fromResponse(dynamic body) {
@@ -26,6 +35,10 @@ class PendingCall {
       id: id,
       callerId: caller,
       callerName: data['caller_display_name']?.toString() ?? '',
+      groupId: (data['group_id']?.toString() ?? '').isEmpty
+          ? null
+          : data['group_id'].toString(),
+      groupName: data['group_name']?.toString() ?? '',
     );
   }
 }
