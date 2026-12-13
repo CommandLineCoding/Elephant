@@ -1277,7 +1277,7 @@ If the server can't get TURN credentials (e.g. Cloudflare is unreachable), it an
 
 ### Pending Call
 
-The call ringing for you, if any. The app asks when a [push](#the-ping) wakes it, to show who is calling before it has connected.
+The call ringing for you, if any: a one-to-one call, or else a [group call](#group-calls) going in one of your groups. The app asks when a [push](#the-ping) wakes it, to show who is calling before it has connected.
 
 - **URL:** `/api/calls/pending`
 - **Method:** `GET`
@@ -1293,6 +1293,21 @@ The call ringing for you, if any. The app asks when a [push](#the-ping) wakes it
     "call_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
     "caller_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
     "caller_display_name": "Ava"
+  }
+}
+```
+
+For a call in a group, `data` also has `group_id` and `group_name` (empty when the server can't say), and `caller_id` and `caller_display_name` are the person who started the call. It is a call you could join: you are a member, you are not in it or in another call, and neither you nor anyone in it has blocked the other. A one-to-one call is reported before a group call.
+
+```json
+{
+  "success": true,
+  "data": {
+    "call_id": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+    "caller_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    "caller_display_name": "Ava",
+    "group_id": "gggggggg-gggg-gggg-gggg-gggggggggggg",
+    "group_name": "Weekend Trek"
   }
 }
 ```
@@ -1788,7 +1803,7 @@ Client to server:
 
 | `type` | Fields | What it does |
 |---|---|---|
-| `group_call_start` | `call_id`, `group_id` | Starts a call in a group you are in, and rings the other members who are connected. |
+| `group_call_start` | `call_id`, `group_id` | Starts a call in a group you are in, and rings the other members who are connected. A member whose app is closed is woken with a [ping](#the-ping) instead, if they have a push endpoint. |
 | `group_call_join` | `call_id` | Joins a call in one of your groups. Sending it again when you are already in it is how a phone that reconnected gets the current state. |
 | `group_call_leave` | `call_id` | Leaves. |
 | `group_call_signal` | `call_id`, `receiver_id`, `content` | Relays an encrypted offer, answer or candidate to another person in the call. The larger size limit for call setup applies. |
@@ -1808,7 +1823,7 @@ Server to client:
 - A group has one call at a time, and a person is in one call at a time: a group call makes you busy for one-to-one calls and the other way round.
 - A call with one person left ends after 60 seconds unless someone joins; with nobody left it ends at once.
 - A phone that drops keeps its place for 30 seconds, as in a one-to-one call.
-- There is no push wake-up for group calls yet: a member whose app is closed isn't rung, and sees the call (`group_call_ring`) when they next connect while it is going.
+- A member whose app is closed is woken with the same [ping](#the-ping) as for a call (`TTL: 60`), unless they are in another call or have blocked, or been blocked by, the person who started it. The app asks [`GET /api/calls/pending`](#pending-call) and shows a notification; opening it connects, and the server then sends `group_call_ring` as it does for anyone who connects while a call is going. A group call can't be joined or declined from the notification itself.
 
 ---
 

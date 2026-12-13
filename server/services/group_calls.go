@@ -176,12 +176,21 @@ func startGroupCall(c *WSClient, in models.WSMessage) {
 
 	sendGroupCallState(c.UserID, g)
 	// Ring the members who are connected, aren't busy and haven't blocked, or
-	// been blocked by, the person starting it.
+	// been blocked by, the person starting it. A member whose app is closed is
+	// woken with a push instead: it rings once they connect, as for a member
+	// who comes online later (see connected).
+	canPush, wake := pushHooks()
 	for _, m := range members {
-		if strings.EqualFold(m, c.UserID) || !Hub.IsOnline(m) || inAnyCall(m) {
+		if strings.EqualFold(m, c.UserID) || inAnyCall(m) {
 			continue
 		}
 		if blockedBy(ctx, m, c.UserID) || blockedBy(ctx, c.UserID, m) {
+			continue
+		}
+		if !Hub.IsOnline(m) {
+			if canPush(ctx, m) {
+				wake(m)
+			}
 			continue
 		}
 		sendGroupCallEvent(m, map[string]interface{}{
@@ -479,4 +488,36 @@ func handleGroupCallMessage(c *WSClient, in models.WSMessage) bool {
 		return false
 	}
 	return true
+}
+
+// PendingGroupCall is the group call going in one of userID's groups that they
+// could join, if any. The app asks when a push wakes it, to tell the person a
+// call is going before it has connected. The call has to be one the person
+// isn't in, isn't busy for, and hasn't a block against, as when they connect.
+func PendingGroupCall(ctx context.Context, userID string) (callID, groupID, starterID string, ok bool) {
+	user := strings.ToLower(userID)
+	if inAnyCall(user) {
+		return "", "", "", false
+	}
+	groupCalls.mu.Lock()
+	active := make([]*groupCall, 0, len(groupCalls.byID))
+	for _, g := range groupCalls.byID {
+		active = append(active, g)
+	}
+	groupCalls.mu.Unlock()
+
+	for _, g := range active {
+		group, participants := groupCalls.snapshot(g)
+		if len(participants) == 0 {
+			continue
+		}
+		if _, member := isMember(ctx, group, user); !member {
+			continue
+		}
+		if blockedAny(ctx, user, participants) {
+			continue
+		}
+		return g.id, group, participants[0], true
+	}
+	return "", "", "", false
 }

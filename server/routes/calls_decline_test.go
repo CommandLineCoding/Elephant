@@ -47,3 +47,20 @@ func TestNoMissedCallsIsAnEmptyList(t *testing.T) {
 		t.Errorf("missed calls: %d %v", code, list)
 	}
 }
+
+func TestPendingCallNeedsASignedInUser(t *testing.T) {
+	if c, _ := callJSON(t, "GET", "/api/calls/pending", "", nil); c != http.StatusUnauthorized {
+		t.Errorf("pending call without a token: %d", c)
+	}
+}
+
+func TestNothingRingingIsASuccessWithNoData(t *testing.T) {
+	tok := tokenFor(t, sessionUser(t))
+	code, resp := callJSON(t, "GET", "/api/calls/pending", tok, nil)
+	if code != http.StatusOK || !resp.Success {
+		t.Fatalf("pending: %d %+v", code, resp)
+	}
+	if resp.Data != nil {
+		t.Errorf("nothing is ringing, but data was %v", resp.Data)
+	}
+}

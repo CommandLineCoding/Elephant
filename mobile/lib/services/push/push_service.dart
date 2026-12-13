@@ -267,6 +267,7 @@ class PushService with WidgetsBindingObserver {
         call.id,
         call.callerName,
         showName: await PushPrefs.showNames(),
+        groupName: call.isGroup ? call.groupName : null,
       );
     } catch (e) {
       debugPrint('Could not check for a call: $e');

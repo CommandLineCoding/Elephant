@@ -57,6 +57,18 @@ List<InboxItem> chatsToNotify(
   return (title: callerName, body: 'Incoming call · Tap to answer');
 }
 
+/// Text for a call going in a group. With names hidden, it doesn't say which
+/// group. Opening it connects, and the call rings with Join and Decline.
+({String title, String body}) groupCallNotificationText(
+  String groupName, {
+  required bool showName,
+}) {
+  if (!showName || groupName.isEmpty) {
+    return (title: 'Group call', body: 'Tap to open Elephant and join');
+  }
+  return (title: groupName, body: 'Group call · Tap to join');
+}
+
 /// What a notification's tap hands back to the app.
 String chatPayload(InboxItem chat) =>
     jsonEncode({'id': chat.id, 'group': chat.isGroup});
@@ -185,8 +197,12 @@ class PushNotifier {
     String callId,
     String callerName, {
     required bool showName,
+    String? groupName,
   }) async {
-    final text = callNotificationText(callerName, showName: showName);
+    final isGroup = groupName != null;
+    final text = isGroup
+        ? groupCallNotificationText(groupName, showName: showName)
+        : callNotificationText(callerName, showName: showName);
     try {
       await _plugin.show(
         id: _callNotificationId,
@@ -210,21 +226,25 @@ class PushNotifier {
             // FLAG_INSISTENT: the ringtone repeats until answered or gone.
             additionalFlags: Int32List.fromList([4]),
             visibility: NotificationVisibility.private,
-            actions: const [
-              // Opens the app, which answers as soon as the call has arrived.
-              AndroidNotificationAction(
-                answerCallAction,
-                'Answer',
-                showsUserInterface: true,
-                cancelNotification: true,
-              ),
-              // Turns the call down without opening the app.
-              AndroidNotificationAction(
-                declineCallAction,
-                'Decline',
-                cancelNotification: true,
-              ),
-            ],
+            // A group call has no Answer or Decline here: opening the app
+            // connects, and the call rings with Join and Decline.
+            actions: isGroup
+                ? const []
+                : const [
+                    // Opens the app, which answers as soon as the call has arrived.
+                    AndroidNotificationAction(
+                      answerCallAction,
+                      'Answer',
+                      showsUserInterface: true,
+                      cancelNotification: true,
+                    ),
+                    // Turns the call down without opening the app.
+                    AndroidNotificationAction(
+                      declineCallAction,
+                      'Decline',
+                      cancelNotification: true,
+                    ),
+                  ],
           ),
         ),
       );

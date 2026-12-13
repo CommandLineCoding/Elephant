@@ -50,4 +50,60 @@ void main() {
       );
     });
   });
+
+  group('a call in a group', () {
+    test('is read from the pending call, with the group', () {
+      final call = PendingCall.fromResponse({
+        'data': {
+          'call_id': 'c1',
+          'caller_id': 'u1',
+          'caller_display_name': 'Ava',
+          'group_id': 'g1',
+          'group_name': 'Weekend Trek',
+        },
+      });
+      expect(call!.isGroup, isTrue);
+      expect(call.groupId, 'g1');
+      expect(call.groupName, 'Weekend Trek');
+      expect(call.callerName, 'Ava');
+    });
+
+    test('a one-to-one call is not a group call', () {
+      final call = PendingCall.fromResponse({
+        'data': {'call_id': 'c1', 'caller_id': 'u1'},
+      });
+      expect(call!.isGroup, isFalse);
+      expect(call.groupName, '');
+      expect(
+        PendingCall.fromResponse({
+          'data': {'call_id': 'c1', 'caller_id': 'u1', 'group_id': ''},
+        })!.isGroup,
+        isFalse,
+      );
+    });
+
+    test('a group whose name the server could not say is still a group', () {
+      final call = PendingCall.fromResponse({
+        'data': {'call_id': 'c1', 'caller_id': 'u1', 'group_id': 'g1'},
+      });
+      expect(call!.isGroup, isTrue);
+      expect(call.groupName, '');
+    });
+
+    test('the notification names the group when names are shown', () {
+      final text = groupCallNotificationText('Weekend Trek', showName: true);
+      expect(text.title, 'Weekend Trek');
+      expect(text.body, 'Group call · Tap to join');
+    });
+
+    test("doesn't say which group when names are hidden", () {
+      final text = groupCallNotificationText('Weekend Trek', showName: false);
+      expect(text.title, 'Group call');
+      expect(text.title + text.body, isNot(contains('Trek')));
+    });
+
+    test('an unnamed group', () {
+      expect(groupCallNotificationText('', showName: true).title, 'Group call');
+    });
+  });
 }
