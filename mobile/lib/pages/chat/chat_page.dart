@@ -32,7 +32,7 @@ import 'package:mobile/services/reports.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/pages/call/call_page.dart';
-import 'package:mobile/pages/call/group_call_page.dart';
+import 'package:mobile/pages/call/group_call_launch.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/core/mention.dart';
 import 'package:mobile/models/group.dart';
@@ -51,6 +51,7 @@ import 'package:mobile/pages/chat/contact_picker_page.dart';
 import 'package:mobile/widgets/contact_widgets.dart';
 import 'package:mobile/pages/chat/create_poll_page.dart';
 import 'package:mobile/widgets/call_log_row.dart';
+import 'package:mobile/widgets/group_call_bar.dart';
 import 'package:mobile/pages/chat/delete_chat.dart';
 import 'package:mobile/pages/chat/chat_details_page.dart';
 import 'package:mobile/services/ws_service.dart';
@@ -136,7 +137,7 @@ class _ChatPageState extends State<ChatPage> {
       _chat
           .openChat(widget.chatUserId, isGroup: widget.isGroup)
           .whenComplete(_restoreDraft);
-      if (!widget.isGroup) CallLog.instance.load(widget.chatUserId);
+      CallLog.instance.load(widget.chatUserId);
       StarredMessages.instance.load();
       if (!widget.isGroup) {
         Nicknames.instance.load().then((_) => _refreshTitle());
@@ -1298,7 +1299,6 @@ class _ChatPageState extends State<ChatPage> {
   /// the oldest loaded message wait for them, so they land in the right place.
   List<Message> _withCalls(List<Message> messages, bool hasMore) {
     _callRows.clear();
-    if (widget.isGroup) return messages;
     final calls = CallLog.instance.entriesFor(widget.chatUserId);
     if (calls.isEmpty) return messages;
 
@@ -1332,18 +1332,15 @@ class _ChatPageState extends State<ChatPage> {
 
   /// Starts the group's call, or joins the one that is going.
   Future<void> _groupCall() async {
-    final calls = GroupCallController.instance;
-    if (calls == null || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    final group = widget.chatUserId;
-    // Already in it: just go back to the call screen.
-    if (calls.isShowing && calls.groupId == group.toLowerCase()) {
-      Navigator.of(context).push(GroupCallPage.route(calls));
+    if (GroupCallController.instance == null ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return;
     }
-    Navigator.of(context).push(GroupCallPage.route(calls));
-    final error = calls.activeCallIn(group) != null
-        ? await calls.joinIn(group, widget.displayName)
-        : await calls.start(group, widget.displayName);
+    final error = await openGroupCall(
+      context,
+      widget.chatUserId,
+      widget.displayName,
+    );
     if (error != null && mounted) showSnack(context, error, isError: true);
   }
 
@@ -1558,7 +1555,8 @@ class _ChatPageState extends State<ChatPage> {
               // failed load is one rather than replacing the chat, and the
               // pinned messages are another.
               if (!_searchMode &&
-                  ((chat.historyError != null && messages.isNotEmpty) ||
+                  (widget.isGroup ||
+                      (chat.historyError != null && messages.isNotEmpty) ||
                       pins.isNotEmpty))
                 Positioned(
                   top: topInset + Insets.sm,
@@ -1568,6 +1566,11 @@ class _ChatPageState extends State<ChatPage> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.isGroup)
+                        GroupCallBar(
+                          groupId: widget.chatUserId,
+                          onJoin: _groupCall,
+                        ),
                       if (chat.historyError != null && messages.isNotEmpty)
                         _HistoryErrorBar(
                           message: chat.historyError!,
@@ -1791,7 +1794,10 @@ class _ChatPageState extends State<ChatPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (newDay) DaySeparator(date: msg.createdAt),
-              CallLogRow(entry: _callRows[msg.id]!, onCallBack: _startCall),
+              CallLogRow(
+                entry: _callRows[msg.id]!,
+                onCallBack: widget.isGroup ? _groupCall : _startCall,
+              ),
             ],
           );
         }

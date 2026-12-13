@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/controllers/call/group_call_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/pages/call/call_history_page.dart';
@@ -8,6 +9,7 @@ import 'package:mobile/themes/app_themes.dart';
 import 'package:provider/provider.dart';
 
 import 'chat_harness.dart';
+import 'group_call_fakes.dart';
 
 CallLogEntry call(
   String id,
@@ -96,6 +98,14 @@ void main() {
             isGroup: false,
             isRead: true,
           ),
+          InboxItem(
+            id: 'trek',
+            title: 'Weekend Trek',
+            lastMessage: '',
+            timestamp: noon,
+            isGroup: true,
+            isRead: true,
+          ),
         ];
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
@@ -119,6 +129,39 @@ void main() {
     setUp(() {
       log = CallLog();
       called.clear();
+    });
+
+    testWidgets('shows a group call under the group, and joins it', (
+      tester,
+    ) async {
+      final g = GroupHarness();
+      GroupCallController.instance = g.call;
+      addTearDown(() => GroupCallController.instance = null);
+      log.debugSet('trek', [
+        CallLogEntry(
+          id: 'g1',
+          chatId: 'trek',
+          outgoing: false,
+          outcome: CallOutcome.missed,
+          startedAt: DateTime.now().subtract(const Duration(hours: 1)),
+          group: true,
+        ),
+      ]);
+      await show(tester);
+      expect(find.text('Weekend Trek'), findsOneWidget);
+      expect(find.text('Missed group call'), findsOneWidget);
+
+      await tester.tap(find.text('Weekend Trek'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(called, isEmpty, reason: 'not a one-to-one call');
+      expect(g.sentOf('group_call_start').single['group_id'], 'trek');
+      await tester.runAsync(() => g.call.leave());
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
     });
 
     testWidgets('says so when there are no calls', (tester) async {

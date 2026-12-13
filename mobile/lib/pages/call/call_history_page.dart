@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/pages/call/call_page.dart';
+import 'package:mobile/pages/call/group_call_launch.dart';
 import 'package:mobile/services/calls/call_log.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/ui/components.dart';
@@ -49,7 +50,13 @@ class _CallHistoryPageState extends State<CallHistoryPage> {
     });
   }
 
-  Future<void> _callBack(String userId, String name) async {
+  Future<void> _callBack(CallLogEntry entry, String name) async {
+    final userId = entry.chatId;
+    if (entry.group) {
+      final error = await openGroupCall(context, userId, name);
+      if (error != null && mounted) showSnack(context, error, isError: true);
+      return;
+    }
     final custom = widget.onCall;
     if (custom != null) {
       final error = await custom(userId, name);
@@ -81,7 +88,7 @@ class _CallHistoryPageState extends State<CallHistoryPage> {
   Widget build(BuildContext context) {
     final names = {
       for (final item in context.watch<InboxController>().inbox)
-        if (!item.isGroup) item.id.toLowerCase(): item.title,
+        item.id.toLowerCase(): item.title,
     };
     return Scaffold(
       appBar: ElephantAppBar(
@@ -131,7 +138,7 @@ class _CallHistoryPageState extends State<CallHistoryPage> {
                 return _CallTile(
                   entry: entry,
                   name: name,
-                  onTap: () => _callBack(entry.chatId, name),
+                  onTap: () => _callBack(entry, name),
                 );
               },
             );
