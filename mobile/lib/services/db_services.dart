@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
+
 import '../core/message_envelope.dart';
 import '../models/chat_prefs.dart';
 
@@ -15,8 +17,17 @@ class DatabaseHelper {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
   static const String _dbName = 'secure_chat.db';
+  static const int _version = 16;
 
   DatabaseHelper._init();
+
+  /// Lets a test stand in its own database; null goes back to the real one.
+  @visibleForTesting
+  static void useForTests(Database? db) => _database = db;
+
+  /// Creates every table in [db], as a new install does. For tests.
+  @visibleForTesting
+  Future<void> createTablesForTests(Database db) => _createDB(db, _version);
 
   /// Opens the database once. Concurrent first callers share the same
   /// future, so the encryption key is only ever generated once.
@@ -89,7 +100,7 @@ class DatabaseHelper {
   Future<Database> _open(String path, String password) {
     return openDatabase(
       path,
-      version: 16,
+      version: _version,
       password: password,
       onCreate: _createDB,
       onUpgrade: _upgradeDB,
@@ -700,6 +711,14 @@ class DatabaseHelper {
     await db.delete('inbox');
     await db.delete('action_queue');
     await db.delete('group_members');
+  }
+
+  /// Rewrites the database file without the pages that deleting rows freed.
+  /// Deleted rows stay in those pages, in the file, until something overwrites
+  /// them, so a wipe runs this after the deletes.
+  Future<void> compact() async {
+    final db = await instance.database;
+    await db.execute('VACUUM');
   }
 
   /// Deletes every local Signal key, session and identity.

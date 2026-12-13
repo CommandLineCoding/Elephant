@@ -13,6 +13,8 @@ import 'package:mobile/models/user.dart';
 import 'package:mobile/pages/settings/signed_in_devices.dart';
 import 'package:mobile/pages/settings/two_step_page.dart';
 import 'package:mobile/providers/group_controller_provider.dart';
+import 'package:mobile/services/panic_wipe.dart';
+import 'package:mobile/services/signed_in_devices.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/ui/avatar.dart';
 import 'package:mobile/widgets/ui/components.dart';
@@ -22,8 +24,9 @@ import 'package:provider/provider.dart';
 
 /// Ends the session and returns to the sign-in screen. Encryption keys stay on
 /// the device so the same account can sign back in without losing history.
-Future<void> signOut(BuildContext context) async {
-  final navigator = Navigator.of(context);
+/// [navigator] is for callers above the app's navigator, like the lock screen.
+Future<void> signOut(BuildContext context, {NavigatorState? navigator}) async {
+  navigator ??= Navigator.of(context);
   context.read<ChatConnectionController>().disconnectWebSocket();
   context.read<GroupDetailsController>().clearCache();
   context.read<InboxController>().clearInbox();
@@ -34,6 +37,28 @@ Future<void> signOut(BuildContext context) async {
   }
   await context.read<AuthState>().logout();
   navigator.popUntil((route) => route.isFirst);
+}
+
+/// Runs a panic wipe with the app's real steps. [navigator] is for callers
+/// above the app's navigator, like the lock screen.
+Future<void> panicWipe(BuildContext context, {NavigatorState? navigator}) {
+  navigator ??= Navigator.of(context);
+  final auth = context.read<AuthState>();
+  final connection = context.read<ChatConnectionController>();
+  return PanicWipe.instance.wipe(
+    AppWiper(
+      otherDevices: const ServerSignedInDevicesApi().signOutOthers,
+      disconnect: connection.disconnectWebSocket,
+      erase: auth.eraseThisDevice,
+      signOut: () async {
+        if (context.mounted) {
+          await signOut(context, navigator: navigator);
+        } else {
+          await auth.logout();
+        }
+      },
+    ),
+  );
 }
 
 /// Asks the user to type their username, deletes the account and signs out.
