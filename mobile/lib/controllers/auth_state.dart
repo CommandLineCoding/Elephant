@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -26,6 +27,7 @@ import 'package:mobile/services/signal_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:app_links/app_links.dart';
 import 'package:mobile/models/user.dart';
+
 import '../core/constants.dart';
 import '../core/profile_limits.dart';
 import '../core/invite_links.dart';
@@ -532,6 +534,9 @@ class AuthState extends ChangeNotifier {
   Future<void> eraseThisDevice() => runEveryStep([
     SignalService().wipeLocalKeys,
     DatabaseHelper.instance.wipeChatData,
+    // After both sets of deletes: the rows they removed stay in the file until
+    // it is rewritten.
+    DatabaseHelper.instance.compact,
     () => _storage.delete(key: "last_user_id"),
     forgetAccountSettings,
     emptyCache,

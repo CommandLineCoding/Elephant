@@ -17,8 +17,12 @@ import 'chat_harness.dart';
 class TableLedger implements Database {
   final Set<String> withRows = {};
 
+  /// What happened, in order: a delete from a table, or a statement run.
+  final List<String> log = [];
+
   @override
   Future<void> execute(String sql, [List<Object?>? arguments]) async {
+    log.add('execute $sql');
     final created = RegExp(r'CREATE TABLE (\w+)').firstMatch(sql);
     if (created != null) withRows.add(created[1]!);
   }
@@ -29,6 +33,7 @@ class TableLedger implements Database {
     String? where,
     List<Object?>? whereArgs,
   }) async {
+    log.add('delete $table');
     if (where == null) withRows.remove(table);
     return 0;
   }
@@ -134,5 +139,31 @@ void main() {
       // Opens the database, which is empty now.
       'db_encryption_key',
     });
+  });
+
+  test('a wipe rewrites the database file after the deletes', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final db = TableLedger();
+    await DatabaseHelper.instance.createTablesForTests(db);
+    DatabaseHelper.useForTests(db);
+    addTearDown(() => DatabaseHelper.useForTests(null));
+    final cache = await Directory.systemTemp.createTemp('cache');
+    addTearDown(() => cache.delete(recursive: true));
+    cacheFolder = () async => cache;
+    addTearDown(() => cacheFolder = getTemporaryDirectory);
+    db.log.clear();
+
+    await AuthState().eraseThisDevice();
+
+    // Deleted rows stay in the file's free pages until it is rewritten, so
+    // the rewrite must come after the last delete.
+    final rewrite = db.log.indexOf('execute VACUUM');
+    expect(rewrite, isNonNegative, reason: 'the file is never rewritten');
+    expect(
+      db.log.lastIndexWhere((e) => e.startsWith('delete ')),
+      lessThan(rewrite),
+    );
+    expect(db.log.where((e) => e == 'execute VACUUM'), hasLength(1));
   });
 }

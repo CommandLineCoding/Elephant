@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
+
 import '../core/message_envelope.dart';
 import '../models/chat_prefs.dart';
 
@@ -709,6 +711,14 @@ class DatabaseHelper {
     await db.delete('inbox');
     await db.delete('action_queue');
     await db.delete('group_members');
+  }
+
+  /// Rewrites the database file without the pages that deleting rows freed.
+  /// Deleted rows stay in those pages, in the file, until something overwrites
+  /// them, so a wipe runs this after the deletes.
+  Future<void> compact() async {
+    final db = await instance.database;
+    await db.execute('VACUUM');
   }
 
   /// Deletes every local Signal key, session and identity.
