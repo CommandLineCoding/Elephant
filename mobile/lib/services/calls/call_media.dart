@@ -98,6 +98,77 @@ bool sdpHasVideo(String description) {
   return RegExp(r'^m=video [1-9]', multiLine: true).hasMatch(sdp);
 }
 
+/// Whether an SDP offer or answer has a video section that is in use: not
+/// turned down, and not `a=inactive`. A call switched back to voice keeps its
+/// video section, but inactive.
+bool sdpVideoActive(String description) {
+  var sdp = description;
+  try {
+    final decoded = jsonDecode(description);
+    if (decoded is Map && decoded['sdp'] is String) {
+      sdp = decoded['sdp'] as String;
+    }
+  } catch (_) {
+    // Not JSON: it may be the SDP itself.
+  }
+  var inVideo = false;
+  var active = false;
+  var inactive = false;
+  var any = false;
+  void close() {
+    if (inVideo && active && !inactive) any = true;
+  }
+
+  for (final line in sdp.split(RegExp(r'\r?\n'))) {
+    if (line.startsWith('m=')) {
+      close();
+      inVideo = line.startsWith('m=video ');
+      active = inVideo && !line.startsWith('m=video 0');
+      inactive = false;
+    } else if (line.trim() == 'a=inactive') {
+      inactive = true;
+    }
+  }
+  close();
+  return any;
+}
+
+/// The media sections of an SDP and the direction of each, for the log: e.g.
+/// `audio:sendrecv video:inactive`.
+String sdpDirections(String description) {
+  var sdp = description;
+  try {
+    final decoded = jsonDecode(description);
+    if (decoded is Map && decoded['sdp'] is String) {
+      sdp = decoded['sdp'] as String;
+    }
+  } catch (_) {}
+  final found = <String>[];
+  String? kind;
+  var direction = '?';
+  void close() {
+    if (kind != null) found.add('$kind:$direction');
+  }
+
+  for (final line in sdp.split(RegExp(r'\r?\n'))) {
+    if (line.startsWith('m=')) {
+      close();
+      kind = line.substring(2).split(' ').first;
+      direction = '?';
+    } else if (kind != null &&
+        const {
+          'a=sendrecv',
+          'a=sendonly',
+          'a=recvonly',
+          'a=inactive',
+        }.contains(line.trim())) {
+      direction = line.trim().substring(2);
+    }
+  }
+  close();
+  return found.join(' ');
+}
+
 /// The pictures of a video call, for the call screen to draw.
 class VideoFeeds {
   /// What our camera sees.
@@ -140,6 +211,15 @@ abstract class CallMedia {
 
   /// The SDP offer, as JSON.
   Future<String> createOffer();
+
+  /// Turns our camera on in a call that has none, for a switch to video, and
+  /// returns the offer that tells the other person (the call is negotiated
+  /// again). Null if the camera can't be opened; the call goes on as it was.
+  Future<String?> startVideo();
+
+  /// Stops our camera and the video both ways, for a switch back to voice, and
+  /// returns the offer that tells the other person.
+  Future<String> stopVideo();
 
   /// Takes the caller's offer and returns the SDP answer, as JSON.
   Future<String> answer(String offer);
@@ -300,10 +380,96 @@ class WebRtcCallMedia implements CallMedia {
     return jsonEncode(offer.toMap());
   }
 
+  /// An offer for a change to a call that is going: whatever the connection
+  /// now is. The options are spelled out because the plugin's default asks to
+  /// receive video, which adds a new video section whenever the existing one
+  /// is inactive, so a call switched back to voice would still have video.
+  Future<String> _updateOffer() async {
+    final offer = await _pc!.createOffer({
+      'offerToReceiveAudio': true,
+      'offerToReceiveVideo': false,
+    });
+    await _pc!.setLocalDescription(offer);
+    return jsonEncode(offer.toMap());
+  }
+
+  @override
+  Future<String?> startVideo() async {
+    final pc = _pc;
+    final mic = _mic;
+    if (pc == null || mic == null) return null;
+    final MediaStream camera;
+    try {
+      camera = await navigator.mediaDevices.getUserMedia({
+        'audio': false,
+        'video': _camera,
+      });
+    } catch (e) {
+      debugPrint("Couldn't turn the camera on: $e");
+      return null;
+    }
+    final tracks = camera.getVideoTracks();
+    if (tracks.isEmpty) return null;
+    final track = tracks.first;
+    await mic.addTrack(track);
+    await pc.addTrack(track, mic);
+    for (final t in await pc.getTransceivers()) {
+      if (t.sender.track?.id == track.id) {
+        await t.setDirection(TransceiverDirection.SendRecv);
+      }
+    }
+    if (_feeds == null) await _openFeeds(pc);
+    // Show the picture that is new.
+    _feeds!.local.srcObject = mic;
+    _wantsVideo = true;
+    _front = true;
+    return _updateOffer();
+  }
+
+  @override
+  Future<String> stopVideo() async {
+    // Find the video transceivers before the camera is stopped: afterwards
+    // the sender has no track to tell by.
+    final video = <RTCRtpTransceiver>[];
+    for (final t in await _pc!.getTransceivers()) {
+      final kind = t.sender.track?.kind ?? t.receiver.track?.kind;
+      if (kind == 'video') video.add(t);
+    }
+    await _stopCamera();
+    for (final t in video) {
+      await t.setDirection(TransceiverDirection.Inactive);
+    }
+    _wantsVideo = false;
+    return _updateOffer();
+  }
+
+  /// Stops sending our camera, if it is on.
+  Future<void> _stopCamera() async {
+    final mic = _mic;
+    if (mic == null) return;
+    for (final track in List.of(mic.getVideoTracks())) {
+      // Out of the stream first: once a track is stopped, the phone no longer
+      // finds it to remove.
+      try {
+        await mic.removeTrack(track);
+      } catch (e) {
+        debugPrint("Couldn't take the camera out of the stream: $e");
+      }
+      await track.stop();
+    }
+  }
+
   @override
   Future<String> answer(String offer) async {
     final o = jsonDecode(offer) as Map<String, dynamic>;
+    // The other person switched the call to video: be ready to draw it before
+    // it arrives. Our own camera stays off until we turn it on.
+    final video = sdpVideoActive(offer);
+    if (video && _feeds == null) await _openFeeds(_pc!);
     await _pc!.setRemoteDescription(RTCSessionDescription(o['sdp'], o['type']));
+    // Or back to voice: the camera has nothing to send to any more.
+    if (!video) await _stopCamera();
+    _wantsVideo = video;
     final answer = await _pc!.createAnswer();
     await _pc!.setLocalDescription(answer);
     return jsonEncode(answer.toMap());

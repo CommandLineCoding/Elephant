@@ -1394,7 +1394,7 @@ error: Unexpected server response: 401
 #### Connection behaviour
 
 - The server sends a WebSocket ping every 54 seconds. A connection that hasn't sent a pong (or any message) within 60 seconds is closed.
-- The maximum inbound frame size is **4096 bytes**, except `call_offer`, `call_answer` and `call_ice`, which may be up to **64 KB**. A larger frame closes the connection, and any other event over 4096 bytes is ignored.
+- The maximum inbound frame size is **4096 bytes**, except `call_offer`, `call_answer`, `call_ice` and `call_update`, which may be up to **64 KB**. A larger frame closes the connection, and any other event over 4096 bytes is ignored.
 - Each user has one live connection. A new connection for the same user replaces the previous one in the hub.
 - Unknown `type` values (e.g. an application-level `ping`) and malformed JSON are ignored.
 - The server never echoes a sent event back to the sender.
@@ -1728,7 +1728,7 @@ One-to-one voice calls use WebRTC. The server relays the messages that set a cal
 
 Every call event carries a `call_id`, a UUID the caller generates. The server sets `sender_id` on everything it relays.
 
-The `content` of `call_offer`, `call_answer` and `call_ice` is the SDP or ICE candidate, encrypted by the app with the Signal session in the same [envelope](#message-content-format-e2ee) as a direct message. The server relays it without reading it.
+The `content` of `call_offer`, `call_answer`, `call_ice` and `call_update` is the SDP or ICE candidate, encrypted by the app with the Signal session in the same [envelope](#message-content-format-e2ee) as a direct message. The server relays it without reading it.
 
 #### Events
 
@@ -1738,6 +1738,7 @@ The `content` of `call_offer`, `call_answer` and `call_ice` is the SDP or ICE ca
 | `call_ring` | callee | caller | `call_id`: the callee's phone is ringing |
 | `call_answer` | callee | caller | `call_id`, `content` |
 | `call_ice` | either person | the other | `call_id`, `content` |
+| `call_update` | either person | the other | `call_id`, `content`: a change to a call that is going (see below) |
 | `call_hangup` | either person, or the server | the other, or both | `call_id`, `reason` |
 | `call_busy` | the server | caller | `call_id`: the callee is already in a call |
 
@@ -1782,6 +1783,7 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
 #### Rules
 
 - **Voice or video:** the server doesn't know which. A video call's offer simply has a video section in its (encrypted) SDP, which only the callee's app reads. The server relays the same messages either way, and a [pending call](#pending-call) or a missed call doesn't say whether it had video.
+- **Switching between voice and video during a call** is a `call_update`: either person sends a new SDP offer (their camera comes on, or the video is turned off), sealed like the first offer, and the other answers with a `call_update` whose content is the SDP answer. The server can't tell an offer from an answer, or what it changes. It relays an update only between the two people in a call that has been answered, and ignores it otherwise (an unanswered call, someone outside the call, a call that has ended). If both people send an offer at once, the caller's stands and the callee's app answers it. The candidates that follow travel as `call_ice`, as before.
 - You can only call people you share a chat or a group with.
 - One call per person at a time. Calling someone who's in a call gets `call_busy`.
 - If the callee has [blocked](#7-block-a-user) the caller, the call isn't delivered and ends with `timeout` after 60 seconds, as if nobody answered. The caller isn't told about the block.

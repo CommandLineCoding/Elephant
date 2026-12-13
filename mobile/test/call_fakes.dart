@@ -33,6 +33,31 @@ class FakeMedia implements CallMedia {
   @override
   Future<AudioLevels> levels() async => levelsValue;
 
+  /// Whether the camera can be opened in the middle of a call.
+  bool cameraOpens = true;
+
+  /// Whether the camera or the connection fails with an error, not just by
+  /// not opening.
+  bool videoThrows = false;
+
+  @override
+  Future<String?> startVideo() async {
+    log.add('start video');
+    if (videoThrows) throw StateError('camera');
+    if (!cameraOpens) return null;
+    hasCamera = true;
+    cameraOn = true;
+    return 'VIDEO-OFFER';
+  }
+
+  @override
+  Future<String> stopVideo() async {
+    log.add('stop video');
+    if (videoThrows) throw StateError('stop');
+    hasCamera = false;
+    return 'VOICE-OFFER';
+  }
+
   /// The pictures the screen draws; tests that show video set this.
   VideoFeeds? feedsValue;
   @override
@@ -78,8 +103,13 @@ class FakeMedia implements CallMedia {
   @override
   Future<String> answer(String offer) async {
     log.add('answer to $offer');
+    if (answerFails) throw StateError('wrong state');
     return 'ANSWER';
   }
+
+  /// Whether taking an offer fails, as when the connection is in the wrong
+  /// state.
+  bool answerFails = false;
 
   @override
   Future<void> acceptAnswer(String answer) async => log.add('accept $answer');

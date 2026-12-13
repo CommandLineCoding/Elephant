@@ -431,7 +431,7 @@ func sendCallEvent(to, msgType, callID, from, content, reason string) bool {
 // isCallSignal reports whether a message type may use the larger size limit.
 func isCallSignal(msgType string) bool {
 	switch msgType {
-	case "call_offer", "call_answer", "call_ice", "group_call_signal":
+	case "call_offer", "call_answer", "call_ice", "call_update", "group_call_signal":
 		return true
 	}
 	return false
@@ -457,6 +457,22 @@ func handleCallMessage(c *WSClient, in models.WSMessage) bool {
 	case "call_ice":
 		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && !cl.silent && !calls.queueICE(cl, c.UserID, in.Content) {
 			sendCallEvent(cl.other(c.UserID), "call_ice", cl.id, c.UserID, in.Content, "")
+		}
+	case "call_update":
+		// A change to a call that is going, such as adding video: an offer or
+		// an answer, from either person, passed to the other. Sealed like the
+		// offer, so the server can't tell which it is or what it changes. Only
+		// once the call is answered.
+		cl := calls.lookup(in.CallID, c.UserID)
+		if cl == nil {
+			return true
+		}
+		// A call someone has blocked is never answered, so is never updated.
+		calls.mu.Lock()
+		answered := cl.answered
+		calls.mu.Unlock()
+		if answered {
+			sendCallEvent(cl.other(c.UserID), "call_update", cl.id, c.UserID, in.Content, "")
 		}
 	case "call_hangup":
 		cl := calls.lookup(in.CallID, c.UserID)

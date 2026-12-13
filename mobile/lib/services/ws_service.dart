@@ -57,9 +57,7 @@ class WebSocketService {
 
     payload.removeWhere((_, value) => value == null);
     final encoded = jsonEncode(payload);
-    final limit = _isCallSignal(payload['type'])
-        ? ServerLimits.maxCallFrameBytes
-        : ServerLimits.maxWsFrameBytes;
+    final limit = frameLimit(payload['type']);
     if (utf8.encode(encoded).length > limit) {
       debugPrint(
         "WS: frame of type ${payload['type']} exceeds the server limit",
@@ -77,8 +75,21 @@ class WebSocketService {
     }
   }
 
-  static bool _isCallSignal(Object? type) =>
-      type == 'call_offer' || type == 'call_answer' || type == 'call_ice';
+  /// The most bytes the server takes in one frame of this [type]: 64 KB for
+  /// call setup, which carries an SDP, and 4096 for everything else. These are
+  /// the same types as the server's `isCallSignal`.
+  @visibleForTesting
+  static int frameLimit(Object? type) => _isCallSignal(type)
+      ? ServerLimits.maxCallFrameBytes
+      : ServerLimits.maxWsFrameBytes;
+
+  static bool _isCallSignal(Object? type) => const {
+    'call_offer',
+    'call_answer',
+    'call_ice',
+    'call_update',
+    'group_call_signal',
+  }.contains(type);
 
   static int frameSize(Map<String, dynamic> payload) {
     payload.removeWhere((_, value) => value == null);
