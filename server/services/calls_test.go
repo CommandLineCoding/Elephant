@@ -293,7 +293,9 @@ func TestUnansweredCallTimesOut(t *testing.T) {
 }
 
 func TestAnsweredCallDoesNotTimeOut(t *testing.T) {
-	setCallTimes(t, 200*time.Millisecond, time.Second)
+	// The ring timeout is long enough that a slow machine can still answer
+	// before it, and the wait below is longer than it.
+	setCallTimes(t, time.Second, time.Second)
 	friends(t, "ans-alice", "ans-bob")
 	alice := connect(t, "ans-alice")
 	bob := connect(t, "ans-bob")
@@ -303,7 +305,7 @@ func TestAnsweredCallDoesNotTimeOut(t *testing.T) {
 	bob.send(t, map[string]interface{}{"type": "call_answer", "call_id": "a1", "content": "y"})
 	alice.read(t, "call_answer")
 
-	if m, ok := alice.got("call_hangup", 500*time.Millisecond); ok {
+	if m, ok := alice.got("call_hangup", 1500*time.Millisecond); ok {
 		t.Errorf("an answered call ended: %v", m)
 	}
 }
