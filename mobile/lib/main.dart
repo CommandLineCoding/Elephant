@@ -67,7 +67,8 @@ Future<void> main(List<String> args) async {
   String currentUserId() => authState.currentUser?.id ?? '';
 
   final groupDetailsController = GroupDetailsController();
-  final inboxController = InboxController();
+  final inboxController = InboxController()
+    ..currentUserIdProvider = currentUserId;
   final activeChatController = ActiveChatController()
     ..currentUserIdProvider = currentUserId
     ..onMessageEdited = inboxController.updatePreviewForEdit

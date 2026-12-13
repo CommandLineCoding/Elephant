@@ -17,8 +17,31 @@ import '../../services/ws_service.dart';
 /// How [InboxController.deleteConversation] deletes a chat.
 enum ChatDeletion { forMe, forEveryone, wholeGroup }
 
+/// What the chat list shows as a direct or group chat's last message.
+/// [serverPreview] is the server's last message once decoded (empty when it is
+/// ciphertext, as for direct chats), and [local] the newest readable copy on
+/// this phone. When neither can be read, your own message says what the chat
+/// says for it, "Sent from another device": the copy is gone from this phone,
+/// the message is not unreadable to anyone but you.
+String chatListPreview({
+  required String serverPreview,
+  required bool deleted,
+  String? local,
+  required bool mine,
+  required bool isGroup,
+}) {
+  if (deleted) return 'This message was deleted';
+  if (serverPreview.isNotEmpty) return serverPreview;
+  if (local != null) return local;
+  if (mine && !isGroup) return '🔒 Sent from another device';
+  return '🔒 Encrypted message';
+}
+
 class InboxController extends ChangeNotifier {
   final ApiService _api = ApiService();
+
+  /// Who is signed in, to tell their own messages in the list. Set at startup.
+  String Function() currentUserIdProvider = () => '';
   List<InboxItem> inbox = [];
   bool isLoading = false;
   bool hasLoadedOnce = false;
@@ -227,12 +250,16 @@ class InboxController extends ChangeNotifier {
         if (id.isEmpty) continue;
 
         final serverPreview = json['last_message']?.toString() ?? '';
-        String preview = MessageEnvelope.preview(serverPreview, fallback: '');
-        if (json['last_message_deleted'] == true) {
-          preview = 'This message was deleted';
-        } else if (preview.isEmpty) {
-          preview = latestLocal[id] ?? '🔒 Encrypted message';
-        }
+        final me = currentUserIdProvider().toLowerCase();
+        final preview = chatListPreview(
+          serverPreview: MessageEnvelope.preview(serverPreview, fallback: ''),
+          deleted: json['last_message_deleted'] == true,
+          local: latestLocal[id],
+          mine:
+              me.isNotEmpty &&
+              json['sender_id']?.toString().toLowerCase() == me,
+          isGroup: json['type'] == 'group',
+        );
         combined.add(
           InboxItem.fromConversationJson(json, lastMessage: preview),
         );
