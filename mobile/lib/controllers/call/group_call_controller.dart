@@ -477,7 +477,7 @@ class GroupCallController extends ChangeNotifier {
     if (existing != null) return existing;
     final media = createMedia();
     _media[peerId] = media;
-    _levelTimer ??= Timer.periodic(levelEvery, (_) => unawaited(_readLevels()));
+    _levelTimer ??= Timer.periodic(levelEvery, (_) => unawaited(readLevels()));
     _timers[peerId] = Timer(connectTimeout, () => _peerFailed(peerId));
     await media.open(
       iceServers: _servers,
@@ -633,7 +633,9 @@ class GroupCallController extends ChangeNotifier {
   // --- Ending ---
 
   /// Reads how loud each connection is and updates who shows as speaking.
-  Future<void> _readLevels() async {
+  /// The call does it on a timer; a test calls it to read once.
+  @visibleForTesting
+  Future<void> readLevels() async {
     if (_reading || !isActive) return;
     _reading = true;
     try {
