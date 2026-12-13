@@ -23,7 +23,10 @@ class GroupHarness {
   late final GroupCallController call;
   FakeMedia? nextMedia;
 
-  GroupHarness({Duration connectTimeout = const Duration(seconds: 30)}) {
+  GroupHarness({
+    Duration connectTimeout = const Duration(seconds: 30),
+    Duration levelEvery = const Duration(seconds: 30),
+  }) {
     call = GroupCallController(
       createMedia: () {
         final m = nextMedia ?? FakeMedia();
@@ -50,6 +53,7 @@ class GroupHarness {
       inOtherCall: () => inOtherCall,
       onIncoming: () => incomingShown++,
       log: log,
+      levelEvery: levelEvery,
       connectTimeout: connectTimeout,
       endedFor: const Duration(milliseconds: 50),
     );
