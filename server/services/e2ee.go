@@ -65,7 +65,9 @@ func (s *E2EEService) GetVerification(ctx context.Context, uid, targetUID string
 	}, nil
 }
 
-func (s *E2EEService) ResetKeys(ctx context.Context, uid string, password string) error {
+// ResetKeys wipes the keys of one device of the account, after the person
+// proves who they are with their password.
+func (s *E2EEService) ResetKeys(ctx context.Context, uid string, password string, device int) error {
 
 	var passwordHash string
 	query := `SELECT password_hash FROM users WHERE id = $1::uuid;`
@@ -88,5 +90,5 @@ func (s *E2EEService) ResetKeys(ctx context.Context, uid string, password string
 		}
 	}
 
-	return s.repo.ResetUserKeys(ctx, uid)
+	return s.repo.ResetUserKeys(ctx, uid, device)
 }

@@ -170,19 +170,23 @@ func (r *E2EERepository) InvalidateUserVerifications(ctx context.Context, uid st
 	return err
 }
 
-func (r *E2EERepository) ResetUserKeys(ctx context.Context, uid string) error {
+// ResetUserKeys wipes the keys of one of the user's devices (its prekeys go
+// with it) and the encrypted copies waiting for it. The account's other
+// devices keep theirs.
+func (r *E2EERepository) ResetUserKeys(ctx context.Context, uid string, device int) error {
 	tx, err := config.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
 
-	_, err = tx.Exec(ctx, `DELETE FROM user_devices WHERE user_id = $1::uuid;`, uid)
+	// The device's one-time prekeys are removed with it (ON DELETE CASCADE).
+	_, err = tx.Exec(ctx, `DELETE FROM user_devices WHERE user_id = $1::uuid AND device_number = $2;`, uid, device)
 	if err != nil {
 		return err
 	}
 
-	_, err = tx.Exec(ctx, `DELETE FROM one_time_prekeys WHERE user_id = $1::uuid;`, uid)
+	_, err = tx.Exec(ctx, `DELETE FROM message_copies WHERE target_user = $1::uuid AND target_device = $2;`, uid, device)
 	if err != nil {
 		return err
 	}

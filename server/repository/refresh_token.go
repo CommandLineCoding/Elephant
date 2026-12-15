@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/commandlinecoding/elephant/server/config"
@@ -62,8 +63,8 @@ func (r *RefreshTokenRepository) GetValidToken(ctx context.Context, tokenHash st
 }
 
 // Rotate swaps a used refresh token for the next one in the same session,
-// keeping when the session started and its device name (a non-empty
-// deviceName replaces it). It does nothing and returns false if the old token
+// keeping when the session started, which device it belongs to and its
+// device name (a non-empty deviceName replaces it). It does nothing and returns false if the old token
 // is gone, for example because it was signed out a moment ago or used twice.
 func (r *RefreshTokenRepository) Rotate(ctx context.Context, oldHash, newHash string, expiresAt time.Time, deviceName string) (bool, error) {
 	tx, err := config.DB.BeginTx(ctx, pgx.TxOptions{})
@@ -74,11 +75,12 @@ func (r *RefreshTokenRepository) Rotate(ctx context.Context, oldHash, newHash st
 
 	var userID, sessionID, oldName string
 	var startedAt time.Time
+	var device int
 	err = tx.QueryRow(ctx, `
 		DELETE FROM refresh_tokens
 		WHERE token_hash = $1 AND expires_at > NOW()
-		RETURNING user_id::text, session_id::text, device_name, started_at;
-	`, oldHash).Scan(&userID, &sessionID, &oldName, &startedAt)
+		RETURNING user_id::text, session_id::text, device_name, started_at, device_number;
+	`, oldHash).Scan(&userID, &sessionID, &oldName, &startedAt, &device)
 	if err == pgx.ErrNoRows {
 		return false, nil
 	}
@@ -89,9 +91,9 @@ func (r *RefreshTokenRepository) Rotate(ctx context.Context, oldHash, newHash st
 		deviceName = oldName
 	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_id, device_name, started_at, last_used_at)
-		VALUES ($1::uuid, $2, $3, $4::uuid, $5, $6, NOW());
-	`, userID, newHash, expiresAt, sessionID, deviceName, startedAt); err != nil {
+		INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_id, device_name, started_at, last_used_at, device_number)
+		VALUES ($1::uuid, $2, $3, $4::uuid, $5, $6, NOW(), $7);
+	`, userID, newHash, expiresAt, sessionID, deviceName, startedAt, device); err != nil {
 		return false, err
 	}
 	return true, tx.Commit(ctx)
@@ -124,14 +126,32 @@ func (r *RefreshTokenRepository) ListSessions(ctx context.Context, userID string
 // SessionActive reports whether a session still exists. A session that was
 // signed out, or whose token ran out, is not active.
 func (r *RefreshTokenRepository) SessionActive(ctx context.Context, userID, sessionID string) (bool, error) {
-	var ok bool
-	err := config.DB.QueryRow(ctx, `
-		SELECT EXISTS (
-			SELECT 1 FROM refresh_tokens
-			WHERE user_id = $1::uuid AND session_id = $2::uuid AND expires_at > NOW()
-		);
-	`, userID, sessionID).Scan(&ok)
-	return ok, err
+	active, _, err := r.ActiveSession(ctx, userID, sessionID)
+	return active, err
+}
+
+// ActiveSession is SessionActive that also says which of the account's devices
+// (user_devices.device_number) the session belongs to. A session that isn't
+// active, or an empty ID (a token from before sessions), is device 1.
+func (r *RefreshTokenRepository) ActiveSession(ctx context.Context, userID, sessionID string) (active bool, device int, err error) {
+	if sessionID == "" {
+		return false, 1, nil
+	}
+	err = config.DB.QueryRow(ctx, `
+		SELECT device_number FROM refresh_tokens
+		WHERE user_id = $1::uuid AND session_id = $2::uuid AND expires_at > NOW();
+	`, userID, sessionID).Scan(&device)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, 1, nil
+	}
+	return err == nil, device, err
+}
+
+// SessionDevice is the device a session belongs to: device 1 for a token from
+// before sessions or one that no longer exists.
+func (r *RefreshTokenRepository) SessionDevice(ctx context.Context, userID, sessionID string) (int, error) {
+	_, device, err := r.ActiveSession(ctx, userID, sessionID)
+	return device, err
 }
 
 // DeleteSession signs one of a user's devices out. It reports whether there

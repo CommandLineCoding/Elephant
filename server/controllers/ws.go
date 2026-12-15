@@ -31,8 +31,9 @@ func HandleWSUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	// A device that was signed out can't reconnect with the access token it
 	// still holds. (A token from before sessions has no session to check.)
+	device := 1
 	if sid != "" {
-		active, err := repository.NewRefreshTokenRepository().SessionActive(r.Context(), uid, sid)
+		active, sessionDevice, err := repository.NewRefreshTokenRepository().ActiveSession(r.Context(), uid, sid)
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
@@ -41,6 +42,7 @@ func HandleWSUpgrade(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		device = sessionDevice
 	}
 
 	conn, err := upgrader.Upgrade(w, r, nil)
@@ -50,6 +52,7 @@ func HandleWSUpgrade(w http.ResponseWriter, r *http.Request) {
 
 	client := services.NewWSClient(uid, conn)
 	client.SessionID = sid
+	client.Device = device
 
 	services.Hub.Register <- client
 
