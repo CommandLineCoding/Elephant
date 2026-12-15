@@ -8,6 +8,7 @@ import '../../controllers/call/call_controller.dart';
 import '../../services/app_lock.dart';
 import '../../services/calls/call_log.dart';
 import '../../services/calls/call_media.dart';
+import '../../services/calls/picture_in_picture.dart';
 import '../../themes/app_themes.dart';
 import '../../widgets/ui/avatar.dart';
 import '../../widgets/ui/feedback.dart';
@@ -29,10 +30,14 @@ class CallPage extends StatefulWidget {
   /// something that needs no camera.
   final VideoPictureBuilder videoPicture;
 
+  /// The floating window for a video call. Tests pass their own.
+  final PictureInPicture? pip;
+
   const CallPage({
     super.key,
     required this.controller,
     this.videoPicture = _webRtcPicture,
+    this.pip,
   });
 
   static Route<void> route(CallController controller) => MaterialPageRoute(
@@ -61,11 +66,24 @@ class _CallPageState extends State<CallPage> {
   bool _closing = false;
 
   CallController get _call => widget.controller;
+  PictureInPicture get _pip => widget.pip ?? PictureInPicture.instance;
+
+  /// Whether the phone has been told it may shrink the app to a floating
+  /// window: only while a video call is connected.
+  bool _pipAllowed = false;
+
+  void _syncPictureInPicture() {
+    final want = _call.video && _call.phase == CallPhase.connected;
+    if (want == _pipAllowed) return;
+    _pipAllowed = want;
+    unawaited(_pip.allow(want));
+  }
 
   @override
   void initState() {
     super.initState();
     _call.addListener(_onChange);
+    _pip.addListener(_onChange);
     // Answering shouldn't need unlocking the phone, or the app lock.
     _call.sounds.overLockScreen(true);
     AppLock.instance.callScreenOpen.value = true;
@@ -81,6 +99,8 @@ class _CallPageState extends State<CallPage> {
   void dispose() {
     _ticker?.cancel();
     _call.removeListener(_onChange);
+    _pip.removeListener(_onChange);
+    if (_pipAllowed) unawaited(_pip.allow(false));
     // Leaving the call screen puts the app back behind the lock screen.
     _call.sounds.overLockScreen(false);
     // Not while the tree is being torn down: the lock redraws on this.
@@ -95,6 +115,7 @@ class _CallPageState extends State<CallPage> {
       Navigator.of(context).maybePop();
       return;
     }
+    _syncPictureInPicture();
     setState(() {});
   }
 
@@ -218,6 +239,13 @@ extension on _CallPageState {
     final connected = _call.phase == CallPhase.connected;
     final inCall = connected || _call.phase == CallPhase.connecting;
     final front = _call.frontCamera;
+    // In the floating window there is room for their picture and nothing else.
+    if (_pip.active && connected) {
+      return ColoredBox(
+        color: Colors.black,
+        child: widget.videoPicture(context, feeds.remote, mirror: false),
+      );
+    }
     return PopScope(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,

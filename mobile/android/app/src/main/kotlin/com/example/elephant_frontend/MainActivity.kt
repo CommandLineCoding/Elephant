@@ -1,11 +1,14 @@
 package com.example.elephant_frontend
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Rational
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -18,6 +21,11 @@ class MainActivity : FlutterFragmentActivity() {
     private var locationFinder: LocationFinder? = null
     private var callScreenOpen = false
     private val handler = Handler(Looper.getMainLooper())
+
+    // Whether leaving the app should shrink it to a floating window: only
+    // while a video call is on screen.
+    private var pictureInPictureAllowed = false
+    private var pictureInPictureChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +64,36 @@ class MainActivity : FlutterFragmentActivity() {
             // app mustn't stay usable over the lock screen.
             handler.postDelayed({ if (!callScreenOpen) setOverLockScreen(false) }, 20_000)
         }
+    }
+
+    private fun pictureInPictureParams(auto: Boolean): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(9, 16))
+        // From Android 12 the phone does it itself when the person leaves.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) builder.setAutoEnterEnabled(auto)
+        return builder.build()
+    }
+
+    private fun allowPictureInPicture(on: Boolean) {
+        pictureInPictureAllowed = on
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setPictureInPictureParams(pictureInPictureParams(on))
+        }
+    }
+
+    // Before Android 12 the app has to ask for it when the person leaves.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (pictureInPictureAllowed &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+        ) {
+            enterPictureInPictureMode(pictureInPictureParams(true))
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        pictureInPictureChannel?.invokeMethod("changed", mapOf("on" to isInPictureInPictureMode))
     }
 
     private fun setOverLockScreen(on: Boolean) {
@@ -97,6 +135,17 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        val pip = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "elephant/pip")
+        pictureInPictureChannel = pip
+        pip.setMethodCallHandler { call, result ->
+            if (call.method == "allow") {
+                allowPictureInPicture(call.argument<Boolean>("on") == true)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
 
         val audio = CallAudio(applicationContext)
         callAudio = audio
