@@ -60,6 +60,12 @@ type testClient struct {
 // hub, running the same pumps the upgrade handler runs.
 func connect(t *testing.T, userID string) *testClient {
 	t.Helper()
+	return connectDevice(t, userID, 1)
+}
+
+// connectDevice is connect for one of the user's other devices.
+func connectDevice(t *testing.T, userID string, device int) *testClient {
+	t.Helper()
 	startHub()
 
 	accepted := make(chan *websocket.Conn, 1)
@@ -84,6 +90,7 @@ func connect(t *testing.T, userID string) *testClient {
 		readDone: make(chan struct{}),
 		inbox:    make(chan map[string]interface{}, 256),
 	}
+	tc.srv.Device = device
 	// A gorilla connection is unusable after a read times out, so tests wait on
 	// this channel with timers instead of setting read deadlines.
 	go func() {
@@ -172,7 +179,7 @@ func TestReconnectKeepsNewConnection(t *testing.T) {
 	}
 	flushHub()
 
-	if Hub.clientFor("reconnect-alice") != alice2.srv {
+	if Hub.clientFor("reconnect-alice", 1) != alice2.srv {
 		t.Fatal("old connection's cleanup removed the new connection from the hub")
 	}
 
@@ -199,7 +206,7 @@ func TestClosingCurrentConnectionMarksUserOffline(t *testing.T) {
 			break
 		}
 	}
-	if Hub.clientFor("offline-alice") != nil {
+	if Hub.clientFor("offline-alice", 1) != nil {
 		t.Error("closed client is still registered")
 	}
 }
@@ -291,7 +298,7 @@ func TestBroadcastDroppingSlowClientsDoesNotDeadlock(t *testing.T) {
 			clients[i].Send <- []byte("full")
 		}
 	}
-	waitFor(t, "members to register", func() bool { return Hub.clientFor(ids[members-1]) == clients[members-1] })
+	waitFor(t, "members to register", func() bool { return Hub.clientFor(ids[members-1], 1) == clients[members-1] })
 
 	done := make(chan struct{})
 	go func() {
@@ -317,7 +324,7 @@ func TestBroadcastDroppingSlowClientsDoesNotDeadlock(t *testing.T) {
 		t.Fatal("hub deadlocked while dropping slow clients during a broadcast")
 	}
 	for _, id := range ids {
-		waitFor(t, id+" to be removed", func() bool { return Hub.clientFor(id) == nil })
+		waitFor(t, id+" to be removed", func() bool { return Hub.clientFor(id, 1) == nil })
 	}
 }
 
@@ -497,7 +504,7 @@ func TestDisconnectSessionClosesOnlyThatDevicesConnection(t *testing.T) {
 	}
 	put := func(c *WSClient) {
 		Hub.mu.Lock()
-		Hub.clients[strings.ToLower(c.UserID)] = c
+		Hub.clients[strings.ToLower(c.UserID)] = map[int]*WSClient{c.Device: c}
 		Hub.mu.Unlock()
 	}
 	drop := func(id string) {

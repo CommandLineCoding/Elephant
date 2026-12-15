@@ -24,8 +24,14 @@ type WSClient struct {
 	// SessionID is the signed-in device that opened this connection, or empty
 	// if its token predates sessions.
 	SessionID string
-	Conn      *websocket.Conn
-	Send      chan []byte
+
+	// Device is the number of the account's device that opened this
+	// connection (see user_devices.device_number). Every account has had one
+	// device so far, which is device 1.
+	Device int
+
+	Conn *websocket.Conn
+	Send chan []byte
 
 	done      chan struct{}
 	closeOnce sync.Once
@@ -39,6 +45,7 @@ type WSClient struct {
 func NewWSClient(userID string, conn *websocket.Conn) *WSClient {
 	return &WSClient{
 		UserID: userID,
+		Device: 1,
 		Conn:   conn,
 		Send:   make(chan []byte, 256),
 		done:   make(chan struct{}),
@@ -135,7 +142,9 @@ func loadSettingsFromDB(ctx context.Context, userID string) (repository.UserSett
 }
 
 type WSHub struct {
-	clients    map[string]*WSClient
+	// clients holds each user's live connections: user (lower case) -> device
+	// number -> connection. A device has at most one, and a new one replaces it.
+	clients    map[string]map[int]*WSClient
 	Register   chan *WSClient
 	Unregister chan *WSClient
 	mu         sync.RWMutex
@@ -148,30 +157,62 @@ type WSHub struct {
 }
 
 var Hub = &WSHub{
-	clients:    make(map[string]*WSClient),
+	clients:    make(map[string]map[int]*WSClient),
 	Register:   make(chan *WSClient),
 	Unregister: make(chan *WSClient),
 	contacts:   loadContactsFromDB,
 	settings:   loadSettingsFromDB,
 }
 
-// clientFor returns the user's current connection, or nil if they're offline.
-func (h *WSHub) clientFor(userID string) *WSClient {
+// clientFor returns the connection of one of the user's devices, or nil if it
+// is offline.
+func (h *WSHub) clientFor(userID string, device int) *WSClient {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	return h.clients[strings.ToLower(userID)]
+	return h.clients[strings.ToLower(userID)][device]
 }
 
-// IsOnline reports whether the user has a live WebSocket.
+// connectionsOf returns all of the user's live connections, one per device.
+func (h *WSHub) connectionsOf(userID string) []*WSClient {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	devices := h.clients[strings.ToLower(userID)]
+	out := make([]*WSClient, 0, len(devices))
+	for _, c := range devices {
+		out = append(out, c)
+	}
+	return out
+}
+
+// IsOnline reports whether the user has a live WebSocket on any device.
 func (h *WSHub) IsOnline(userID string) bool {
-	return h.clientFor(userID) != nil
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.clients[strings.ToLower(userID)]) > 0
 }
 
-// sendToUser queues b for one user. It never blocks, and reports whether the
-// user had a live connection to queue it on.
+// sendToUser queues b on every device the user has connected. It never blocks,
+// and reports whether it was queued on at least one of them.
 func (h *WSHub) sendToUser(userID string, b []byte) bool {
-	c := h.clientFor(userID)
+	return enqueueAll(h.connectionsOf(userID), b)
+}
+
+// sendToDevice queues b for one device of the user, and reports whether that
+// device had a live connection to queue it on.
+func (h *WSHub) sendToDevice(userID string, device int, b []byte) bool {
+	c := h.clientFor(userID, device)
 	return c != nil && c.enqueue(b)
+}
+
+// enqueueAll queues b on each client and reports whether any accepted it.
+func enqueueAll(clients []*WSClient, b []byte) bool {
+	reached := false
+	for _, c := range clients {
+		if c.enqueue(b) {
+			reached = true
+		}
+	}
+	return reached
 }
 
 // sendToUsers queues b for every listed user except one. The recipients are
@@ -181,7 +222,7 @@ func (h *WSHub) sendToUser(userID string, b []byte) bool {
 func (h *WSHub) sendToUsers(userIDs []string, except string, b []byte) (missed []string) {
 	type target struct {
 		id string
-		c  *WSClient
+		cs []*WSClient
 	}
 
 	h.mu.RLock()
@@ -190,12 +231,17 @@ func (h *WSHub) sendToUsers(userIDs []string, except string, b []byte) (missed [
 		if id == except {
 			continue
 		}
-		targets = append(targets, target{id: id, c: h.clients[strings.ToLower(id)]})
+		devices := h.clients[strings.ToLower(id)]
+		cs := make([]*WSClient, 0, len(devices))
+		for _, c := range devices {
+			cs = append(cs, c)
+		}
+		targets = append(targets, target{id: id, cs: cs})
 	}
 	h.mu.RUnlock()
 
 	for _, t := range targets {
-		if t.c == nil || !t.c.enqueue(b) {
+		if !enqueueAll(t.cs, b) {
 			missed = append(missed, t.id)
 		}
 	}
@@ -250,8 +296,10 @@ func (h *WSHub) broadcastStatus(userID string, online bool) {
 	h.mu.RLock()
 	targets := make([]*WSClient, 0, len(contacts))
 	for _, id := range contacts {
-		if c, ok := h.clients[strings.ToLower(id)]; ok && !strings.EqualFold(c.UserID, userID) {
-			targets = append(targets, c)
+		for _, c := range h.clients[strings.ToLower(id)] {
+			if !strings.EqualFold(c.UserID, userID) {
+				targets = append(targets, c)
+			}
 		}
 	}
 	h.mu.RUnlock()
@@ -323,15 +371,24 @@ func (h *WSHub) Run() {
 			uid := strings.ToLower(client.UserID)
 
 			h.mu.Lock()
-			old := h.clients[uid]
-			h.clients[uid] = client
+			devices := h.clients[uid]
+			firstDevice := len(devices) == 0
+			if devices == nil {
+				devices = make(map[int]*WSClient)
+				h.clients[uid] = devices
+			}
+			old := devices[client.Device]
+			devices[client.Device] = client
 			h.mu.Unlock()
 
 			// A reconnect (e.g. a phone switching networks) can arrive before
-			// the old connection has noticed it's dead. The new one wins.
+			// the old connection has noticed it's dead. The new one wins, but
+			// only over the same device: another device stays connected.
 			if old != nil && old != client {
 				old.Close()
-			} else {
+			} else if firstDevice || old == client {
+				// Others are told they're online when the first device
+				// connects, not each time another one does.
 				go h.broadcastStatus(client.UserID, true)
 			}
 			// A call may be waiting for them (their app was woken by a push).
@@ -345,14 +402,22 @@ func (h *WSHub) Run() {
 			// Otherwise the cleanup of an old connection would remove the
 			// user's newer one and they would stop receiving messages.
 			h.mu.Lock()
-			current := h.clients[uid] == client
+			current := h.clients[uid][client.Device] == client
+			lastDevice := false
 			if current {
-				delete(h.clients, uid)
+				delete(h.clients[uid], client.Device)
+				if len(h.clients[uid]) == 0 {
+					delete(h.clients, uid)
+					lastDevice = true
+				}
 			}
 			h.mu.Unlock()
 
 			client.Close()
-			if current {
+			// The user is offline, and their calls end, only when the last
+			// device has gone. (Calls belong to the user, not to a device,
+			// until ringing every device is built.)
+			if lastDevice {
 				go h.broadcastStatus(client.UserID, false)
 				go calls.dropped(client.UserID)
 				go groupCalls.dropped(client.UserID)
@@ -361,10 +426,10 @@ func (h *WSHub) Run() {
 	}
 }
 
-// Disconnect closes the user's live WebSocket, if any. ReadPump then
-// unregisters the client as usual.
+// Disconnect closes all of the user's live WebSockets, one per device.
+// ReadPump then unregisters each client as usual.
 func (h *WSHub) Disconnect(userID string) {
-	if c := h.clientFor(userID); c != nil {
+	for _, c := range h.connectionsOf(userID) {
 		c.Close()
 	}
 }
@@ -399,8 +464,10 @@ func (h *WSHub) DisconnectSession(userID, sessionID string) {
 	if sessionID == "" {
 		return
 	}
-	if c := h.clientFor(userID); c != nil && c.SessionID == sessionID {
-		c.Close()
+	for _, c := range h.connectionsOf(userID) {
+		if c.SessionID == sessionID {
+			c.Close()
+		}
 	}
 }
 
@@ -483,7 +550,7 @@ func (c *WSClient) ReadPump() {
 		case "request_status":
 			// Strangers are told "offline", whatever the truth, so asking
 			// can't be used to find out when someone is around.
-			online := Hub.statusVisible(c, incoming.ReceiverID) && Hub.clientFor(incoming.ReceiverID) != nil
+			online := Hub.statusVisible(c, incoming.ReceiverID) && Hub.IsOnline(incoming.ReceiverID)
 
 			resp := map[string]interface{}{
 				"type":    "user_status",
