@@ -285,6 +285,19 @@ extension on _CallPageState {
                           ),
                         ),
                       const Spacer(),
+                      if (connected)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: Insets.md),
+                          child: TextButton.icon(
+                            onPressed: _call.stopVideo,
+                            icon: const Icon(Icons.phone_in_talk_outlined),
+                            label: const Text('Switch to voice'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: Colors.black38,
+                            ),
+                          ),
+                        ),
                       _VideoActions(call: _call),
                       const SizedBox(height: Insets.xl),
                     ],
@@ -485,6 +498,19 @@ class _InCallActions extends StatelessWidget {
           background: _hangUpRed,
           onPressed: call.hangUp,
         ),
+        // Switches the call to video; the other person sees our camera, and
+        // is free to turn theirs on or not.
+        if (call.canSwitch)
+          _RoundButton(
+            icon: Icons.videocam_outlined,
+            label: 'Video',
+            onPressed: () async {
+              final error = await call.startVideo();
+              if (error != null && context.mounted) {
+                showSnack(context, error, isError: true);
+              }
+            },
+          ),
         if (call.hasHeadset)
           _RoundButton(
             icon: _iconFor(call.output),

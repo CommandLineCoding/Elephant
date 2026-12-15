@@ -75,4 +75,38 @@ void main() {
     print('Largest direct-message frame: $size bytes');
     expect(size, lessThanOrEqualTo(ServerLimits.maxWsFrameBytes));
   });
+
+  group('the size a frame may be', () {
+    test(
+      'call setup may be up to 64 KB: an SDP is larger than a chat frame',
+      () {
+        for (final type in [
+          'call_offer',
+          'call_answer',
+          'call_ice',
+          // A change to a call that is going, such as adding video.
+          'call_update',
+          'group_call_signal',
+        ]) {
+          expect(
+            WebSocketService.frameLimit(type),
+            ServerLimits.maxCallFrameBytes,
+            reason: type,
+          );
+        }
+        expect(ServerLimits.maxCallFrameBytes, 64 * 1024);
+      },
+    );
+
+    test('everything else is held to 4096', () {
+      for (final type in ['chat', 'typing', 'call_hangup', 'call_ring', null]) {
+        expect(
+          WebSocketService.frameLimit(type),
+          ServerLimits.maxWsFrameBytes,
+          reason: '$type',
+        );
+      }
+      expect(ServerLimits.maxWsFrameBytes, 4096);
+    });
+  });
 }

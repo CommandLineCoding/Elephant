@@ -684,3 +684,81 @@ func TestMissedCallsCanBeListedUntilTheAppConnects(t *testing.T) {
 		t.Errorf("still listed after the app connected: %+v", got)
 	}
 }
+
+// answeredCall sets up a call between a and b that b has answered.
+func answeredCall(t *testing.T, id, a, b string) (alice, bob *testClient) {
+	t.Helper()
+	friends(t, a, b)
+	alice, bob = connect(t, a), connect(t, b)
+	offer(alice, t, id, b, "sealed-offer")
+	bob.read(t, "call_offer")
+	bob.send(t, map[string]interface{}{"type": "call_answer", "call_id": id, "content": "sealed-answer"})
+	alice.read(t, "call_answer")
+	return alice, bob
+}
+
+func TestACallInProgressCanBeUpdatedByEitherPerson(t *testing.T) {
+	alice, bob := answeredCall(t, "up1", "up-alice", "up-bob")
+
+	alice.send(t, map[string]interface{}{"type": "call_update", "call_id": "up1", "content": "sealed-video-offer"})
+	if got := bob.read(t, "call_update"); got["call_id"] != "up1" || got["sender_id"] != "up-alice" || got["content"] != "sealed-video-offer" {
+		t.Errorf("the callee was sent %v", got)
+	}
+	bob.send(t, map[string]interface{}{"type": "call_update", "call_id": "up1", "content": "sealed-video-answer"})
+	if got := alice.read(t, "call_update"); got["sender_id"] != "up-bob" || got["content"] != "sealed-video-answer" {
+		t.Errorf("the caller was sent %v", got)
+	}
+	// And the other way round: the callee can ask for a change too.
+	bob.send(t, map[string]interface{}{"type": "call_update", "call_id": "up1", "content": "from-bob"})
+	if got := alice.read(t, "call_update"); got["content"] != "from-bob" {
+		t.Errorf("the caller was sent %v", got)
+	}
+}
+
+func TestACallThatIsNotAnsweredYetCannotBeUpdated(t *testing.T) {
+	friends(t, "ua-alice", "ua-bob")
+	alice, bob := connect(t, "ua-alice"), connect(t, "ua-bob")
+	offer(alice, t, "ua1", "ua-bob", "x")
+	bob.read(t, "call_offer")
+
+	alice.send(t, map[string]interface{}{"type": "call_update", "call_id": "ua1", "content": "early"})
+	bob.send(t, map[string]interface{}{"type": "call_update", "call_id": "ua1", "content": "early"})
+	for _, tc := range []*testClient{alice, bob} {
+		if m, ok := tc.got("call_update", 300*time.Millisecond); ok {
+			t.Errorf("%s was sent an update before the call was answered: %v", tc.srv.UserID, m)
+		}
+	}
+}
+
+func TestOnlyThePeopleInACallCanUpdateIt(t *testing.T) {
+	alice, bob := answeredCall(t, "uo1", "uo-alice", "uo-bob")
+	friends(t, "uo-alice", "uo-bob", "uo-eve")
+	eve := connect(t, "uo-eve")
+
+	eve.send(t, map[string]interface{}{"type": "call_update", "call_id": "uo1", "content": "evil"})
+	for _, tc := range []*testClient{alice, bob} {
+		if m, ok := tc.got("call_update", 300*time.Millisecond); ok {
+			t.Errorf("%s was sent an update by an outsider: %v", tc.srv.UserID, m)
+		}
+	}
+}
+
+func TestAnUpdateToACallThatEndedGoesNowhere(t *testing.T) {
+	alice, bob := answeredCall(t, "ue1", "ue-alice", "ue-bob")
+	alice.send(t, map[string]interface{}{"type": "call_hangup", "call_id": "ue1", "reason": "ended"})
+	bob.read(t, "call_hangup")
+
+	alice.send(t, map[string]interface{}{"type": "call_update", "call_id": "ue1", "content": "late"})
+	if m, ok := bob.got("call_update", 300*time.Millisecond); ok {
+		t.Errorf("an update was sent after the call ended: %v", m)
+	}
+}
+
+func TestAnUpdateCanBeAsLargeAsAnOffer(t *testing.T) {
+	alice, bob := answeredCall(t, "ub1", "ub-alice", "ub-bob")
+	big := strings.Repeat("a", 9000)
+	alice.send(t, map[string]interface{}{"type": "call_update", "call_id": "ub1", "content": big})
+	if got := bob.read(t, "call_update"); len(got["content"].(string)) != len(big) {
+		t.Errorf("a large update arrived as %d bytes", len(got["content"].(string)))
+	}
+}

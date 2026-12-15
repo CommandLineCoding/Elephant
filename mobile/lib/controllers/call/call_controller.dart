@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -291,8 +292,157 @@ class CallController extends ChangeNotifier {
     await _media?.setSpeaker(speaker);
   }
 
-  /// Turns our camera's picture on or off. The call goes on either way.
+  /// Whether a change to the call, which the other person hasn't answered, is
+  /// in flight. See [startVideo].
+  bool _changing = false;
+
+  /// Whether the call is connected, so it can be switched between voice and
+  /// video.
+  bool get canSwitch => phase == CallPhase.connected && _media != null;
+
+  /// Switches a voice call to video, or turns our camera on when only the other
+  /// person's is. The other person is told with an update to the call, sealed
+  /// like the offer. Returns a message to show if it couldn't.
+  Future<String?> startVideo() async {
+    final id = callId;
+    final media = _media;
+    if (!canSwitch || id == null || media == null) return null;
+    if (video && media.hasCamera) return null;
+    _changing = true;
+    String? offer;
+    try {
+      offer = await media.startVideo();
+    } catch (e) {
+      debugPrint("Couldn't switch the call to video: $e");
+    }
+    if (!_isCurrent(id)) return null;
+    if (offer == null) {
+      _changing = false;
+      return "Couldn't turn on your camera";
+    }
+    video = true;
+    cameraOn = true;
+    cameraUnavailable = false;
+    notifyListeners();
+    await _putVideoOnTheSpeaker();
+    await _sendUpdate(id, offer);
+    return null;
+  }
+
+  /// Switches a video call back to voice: our camera goes off and so does the
+  /// video both ways.
+  Future<void> stopVideo() async {
+    final id = callId;
+    final media = _media;
+    if (!canSwitch || !video || id == null || media == null) return;
+    _changing = true;
+    final String offer;
+    try {
+      offer = await media.stopVideo();
+    } catch (e) {
+      debugPrint("Couldn't switch the call to voice: $e");
+      _changing = false;
+      return;
+    }
+    if (!_isCurrent(id)) return;
+    video = false;
+    cameraOn = true;
+    cameraUnavailable = false;
+    notifyListeners();
+    await _sendUpdate(id, offer);
+  }
+
+  Future<void> _sendUpdate(String id, String description) async {
+    try {
+      final content = await encrypt(peerId!, description);
+      if (!_isCurrent(id)) return;
+      if (!send({'type': 'call_update', 'call_id': id, 'content': content})) {
+        debugPrint("Couldn't send the change to the call");
+        _changing = false;
+      }
+    } catch (e) {
+      debugPrint("Couldn't send the change to the call: $e");
+      _changing = false;
+    }
+  }
+
+  /// A video call is held in front of you, not at your ear: unless a headset
+  /// is in use, play it on the speaker.
+  Future<void> _putVideoOnTheSpeaker() async {
+    if (output != AudioOutputKind.earpiece) return;
+    output = AudioOutputKind.speaker;
+    speaker = true;
+    notifyListeners();
+    await _media?.selectOutput(AudioOutputKind.speaker);
+  }
+
+  /// The other person changed the call: switched it to video, or back to
+  /// voice, as an offer; or answered a change of ours.
+  Future<void> _onUpdate(String id, Map<String, dynamic> data) async {
+    if (!_isCurrent(id) || phase != CallPhase.connected) return;
+    final media = _media;
+    final text = await decrypt(peerId!, data['content']?.toString() ?? '');
+    if (text == null || media == null || !_isCurrent(id)) return;
+    final String? type;
+    try {
+      type = (jsonDecode(text) as Map<String, dynamic>)['type']?.toString();
+    } catch (_) {
+      return;
+    }
+    debugPrint(
+      'Call update: $type, video in it=${sdpVideoActive(text)}, '
+      'changing=$_changing, outgoing=$outgoing, '
+      'sections=${sdpDirections(text)}',
+    );
+    if (type == 'answer') {
+      if (!_changing) return;
+      _changing = false;
+      try {
+        await media.acceptAnswer(text);
+      } catch (e) {
+        debugPrint("Couldn't use the answer to our change: $e");
+      }
+      return;
+    }
+    if (type != 'offer') return;
+    // Both of us changed the call at once: the caller's change stands and the
+    // callee gives theirs up, so one of the two is answered.
+    if (_changing && outgoing) return;
+    _changing = false;
+
+    final nowVideo = sdpVideoActive(text);
+    final String answer;
+    try {
+      answer = await media.answer(text);
+    } catch (e) {
+      debugPrint("Couldn't take the other person's change to the call: $e");
+      return;
+    }
+    if (!_isCurrent(id)) return;
+    final wasVideo = video;
+    video = nowVideo;
+    if (nowVideo && !wasVideo) {
+      // Their picture arrives; ours stays off until we turn it on.
+      cameraOn = false;
+      cameraUnavailable = false;
+    }
+    if (!nowVideo) {
+      cameraOn = true;
+      cameraUnavailable = false;
+    }
+    notifyListeners();
+    if (nowVideo && !wasVideo) await _putVideoOnTheSpeaker();
+    await _sendUpdate(id, answer);
+  }
+
+  /// Turns our camera's picture on or off. The call goes on either way. When
+  /// video is on but our camera isn't being sent (the other person switched
+  /// the call, or it couldn't be opened at first), this tries to turn it on.
   Future<void> toggleCamera() async {
+    if (video && !(_media?.hasCamera ?? true)) {
+      await startVideo();
+      return;
+    }
     if (!video || cameraUnavailable) return;
     cameraOn = !cameraOn;
     notifyListeners();
@@ -375,6 +525,8 @@ class CallController extends ChangeNotifier {
         }
       case 'call_answer':
         await _onAnswer(id, data);
+      case 'call_update':
+        await _onUpdate(id, data);
       case 'call_ice':
         await _onRemoteCandidate(id, data);
       case 'call_busy':
@@ -678,6 +830,7 @@ class CallController extends ChangeNotifier {
     _offer = null;
     _remoteReady = false;
     _signalOpen = false;
+    _changing = false;
     _remoteCandidates.clear();
     _localCandidates.clear();
     muted = false;
