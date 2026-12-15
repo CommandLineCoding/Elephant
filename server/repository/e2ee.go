@@ -9,6 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// MainDevice is the id of the one device every account has had so far. It is
+// device number 1.
+const MainDevice = "main"
+
 type E2EERepository struct{}
 
 func NewE2EERepository() *E2EERepository {
@@ -24,15 +28,26 @@ func (r *E2EERepository) SaveDeviceKeys(ctx context.Context, uid string, req mod
 
 	var existingKey string
 	checkQuery := `SELECT identity_key FROM user_devices WHERE user_id = $1::uuid AND device_id = $2;`
-	_ = tx.QueryRow(ctx, checkQuery, uid, req.DeviceID).Scan(&existingKey)
+	known := tx.QueryRow(ctx, checkQuery, uid, req.DeviceID).Scan(&existingKey) == nil
+
+	// A device that isn't known yet gets its number: the first device is 1,
+	// any other takes the next one the account hasn't used.
+	number := 1
+	if !known && req.DeviceID != MainDevice {
+		if err := tx.QueryRow(ctx, `
+			UPDATE users SET next_device_number = next_device_number + 1
+			WHERE id = $1::uuid RETURNING next_device_number - 1`, uid).Scan(&number); err != nil {
+			return err
+		}
+	}
 
 	deviceQuery := `
-		INSERT INTO user_devices (user_id, device_id, identity_key, signed_prekey, signed_prekey_signature, features, updated_at)
-		VALUES ($1::uuid, $2, $3, $4, $5, $6::text[], NOW())
+		INSERT INTO user_devices (user_id, device_id, device_number, identity_key, signed_prekey, signed_prekey_signature, features, updated_at)
+		VALUES ($1::uuid, $2, $7, $3, $4, $5, $6::text[], NOW())
 		ON CONFLICT (user_id, device_id) 
 		DO UPDATE SET identity_key = $3, signed_prekey = $4, signed_prekey_signature = $5, features = $6::text[], updated_at = NOW();
 	`
-	_, err = tx.Exec(ctx, deviceQuery, uid, req.DeviceID, req.IdentityKey, req.SignedPrekey, req.Signature, CleanFeatures(req.Features))
+	_, err = tx.Exec(ctx, deviceQuery, uid, req.DeviceID, req.IdentityKey, req.SignedPrekey, req.Signature, CleanFeatures(req.Features), number)
 	if err != nil {
 		return err
 	}
