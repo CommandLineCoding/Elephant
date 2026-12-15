@@ -71,7 +71,7 @@ A contact counts as **verified** only when all of their current devices are. A n
 
 ## Calls
 
-An incoming call rings **all** of a person's devices, each with its own encrypted offer. The first to answer wins, and the server tells the others `answered_elsewhere` so they stop ringing and show a missed-call-free history. Group calls join from one device at a time.
+An incoming call rings **all** of a person's devices, each with its own encrypted offer. The first to answer wins, and the server tells the others `answered_elsewhere` so they stop ringing, and the call isn't logged as missed on them. Group calls join from one device at a time.
 
 ## Groups
 
