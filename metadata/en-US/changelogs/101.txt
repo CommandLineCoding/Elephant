@@ -1,0 +1,5 @@
+- New: video calls, and switching a call between voice and video while it is going
+- Group voice calls for up to four people, with a ring around whoever is speaking
+- A call history, Bluetooth headsets, and answering or declining from the call notification
+- A video call keeps going in a floating window when you leave the app
+- Groups can be end-to-end encrypted once the server turns it on, plus per-person privacy settings and more accessibility options
