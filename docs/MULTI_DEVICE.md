@@ -1,6 +1,6 @@
 # One account on several devices
 
-Status: **design**, for #384. Part of the multi-device epic, #194. The server work (#195) is being built from this note, and the app work (#196) comes after it. Where the build differs, this text says how it works now.
+Status: **built in 1.0.0** (off until the server's `MULTI_DEVICE` setting is on), from the design agreed in #384. Part of the multi-device epic, #194; the server work is #195 and the app work #196. Where the build differs from the first design, this text says how it works now. The [known limits](#known-limits-in-100) are at the end.
 
 Today an account has one device. Its keys live on the phone, the server keeps one live connection per user, and a message you send from another phone shows up as "Sent from another device" because only the sending phone can read it. This note says how an account gets up to five devices, each with its own keys, that all receive every message.
 
@@ -60,19 +60,19 @@ The app asks the server for the recipient's **device list** with a prekey bundle
 
 **Reading it back.** History and the conversation list are answered for the device that asks (the device its session belongs to). A device reads its own copy if there is one, otherwise the message's `content` if that is the copy made for it, and a message it sent itself (`messages.sender_device`). Anything else isn't shown, which is what makes **a device linked later see nothing from before the link**. Unread counts and the last message in the inbox follow the same rule. Deleting a message for everyone deletes its copies too.
 
-**Edits.** An edit is one new ciphertext, so for now it is refused (`update_required`) in a chat where either account has several devices. Edits with a copy for each device come next.
+**Edits.** An edit is one new ciphertext, so it is refused (`update_required`) in a chat where either account has several devices (see the limits at the end).
 
 A frame with copies may be up to 64 KB (5 devices for the receiver and 4 of your own, about 4 KB each); any other chat frame stays at 4 KB.
 
 ## Telling people
 
-When a contact's device list changes and you next message them, the chat shows **"Asha added a device"**. If Asha was verified, the notice says so more strongly, because the new device isn't verified yet. Removing a device shows nothing, because it doesn't weaken anything.
+When the app learns that a contact has a device it hadn't heard of (it does when a message goes out with an out-of-date list, and the server answers `devices_changed`), the chat shows a line: **"Asha added a device. Check their safety number."** The line is made on your phone and is never sent, so it isn't in the other person's chat. It is kept with the chat's messages. A contact the app has only just met gets no line, because nothing was "added" to them. Removing a device shows nothing, because it doesn't weaken anything.
 
 ## Safety numbers
 
 Safety numbers are **per device**, because each device has its own identity key. The safety number screen for a contact lists their devices, each with its own number and QR code. Verifying marks that device verified.
 
-A contact counts as **verified** only when all of their current devices are. A new device makes it "partly verified" until you check it. This keeps today's rule that verification resets when an identity key changes, applied to each device.
+A contact counts as **verified** only when all of their current devices were checked. Marking someone verified covers the devices they have then; one they add later is shown as "added since you last checked", and the contact stops counting as verified until you check it. (There is no separate "partly verified" state.) What was checked is kept on your phone. Someone you verified before devices existed counts as verified for their first device. This keeps today's rule that verification resets when an identity key changes, applied to each device.
 
 ## What the server does
 
@@ -85,11 +85,11 @@ A contact counts as **verified** only when all of their current devices are. A n
 
 ## Calls
 
-An incoming call rings **all** of a person's devices, each with its own encrypted offer. The first to answer wins, and the server tells the others `answered_elsewhere` so they stop ringing, and the call isn't logged as missed on them. Group calls join from one device at a time.
+An incoming call rings **all** of a person's devices, each with its own encrypted offer (`copies` on the `call_offer`). A device that is closed is woken with a push and rings when it connects. The first to answer wins, and the server tells the others `answered_elsewhere` so they stop ringing, and the call isn't logged as missed on them. After the answer the call is between two devices only: the one that placed it and the one that answered, and the caller holds its network candidates until the answer says which device to seal them for. See "Calls with several devices" in `API_CONTRACTS.md`. One-to-one calls only: group calls still use everyone's first device.
 
 ## Groups
 
-A device that joins an account needs the **sender keys** of the groups it is in. Sender keys are sent to each member device over its own session, so a new device gets them the first time each member sends to the group after the link. Until it has one, a message from that member shows "Waiting for this message", and the app asks the sender to share the key again, which the group design already supports. Removing a device rotates the removed device's sender key and the sender keys of the groups it was in, the same as removing a member.
+A device that joins an account needs the **sender keys** of the groups it is in. Sender keys are sent to each member device over its own session, so a new device gets them the first time each member sends to the group after the link. Until it has one, a message from that member shows "Waiting for this message", and the app asks the sender to share the key again, which the group design already supports. Removing a device changes the keys it held: each remaining device notices the removal when it loads the account's device list again, and in every group it has a sender key in it makes a new one and gives it to everyone who remains, the same as removing a member. If that can't be done at once (no connection), the next message in the group does it.
 
 ## Older apps
 
@@ -115,10 +115,17 @@ It sees how many devices an account has, their names, when they were added and l
 - **Message table.** Today `messages.id` is the primary key, and one send is one row. A copy per device needs either a row per copy with its own row id and the shared message id in the payload, or a `receiver_device` column with the primary key changed to `(id, receiver_device)`. The first is additive and is what I would build, but check it against how the app de-duplicates on retry.
 - **Device numbers after removal.** Reusing a removed device's number could reuse a stale session. The server will not hand out a number again to an account.
 
+## Known limits in 1.0.0
+
+- **Edits.** A message can't be edited in a chat where either account has several devices; the server refuses it (`update_required`). Edits with a copy for each device are not built.
+- **Group calls.** They still use everyone's first device. One-to-one calls ring every device.
+- **Message requests.** Accepting a request on one device isn't copied to the others.
+- **A device linked later** sees nothing from before the link, by design.
+
 ## Plan
 
 1. This note, agreed on #384.
 2. Server (#195): device numbers and names, the registry endpoints, the list bundle, linking, the per-device hub, copies per device, `409 devices_changed`, rate limits, the `MULTI_DEVICE` setting.
 3. App (#196): device number and address, fan-out and sync copies, Linked devices and the link flow, per-device safety numbers, the "added a device" notice.
-4. Calls ringing every device, and groups for new devices.
-5. Device test with two real phones: link, send both ways, remove, a contact adding a device.
+4. Calls ringing every device, and groups for new devices. Done.
+5. Device test: link, send both ways, calls, groups, remove, a contact adding a device. Done on two emulators; a pass with two real phones before the release.
