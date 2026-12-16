@@ -9,6 +9,8 @@ import 'package:mobile/services/group_crypto.dart';
 import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/services/sqlite_signal_store.dart';
 import 'package:mobile/services/db_services.dart';
+import 'package:mobile/services/signal/device_directory.dart';
+import 'package:mobile/services/signal/own_device.dart';
 import 'api_services.dart';
 
 /// Result of a contact-verification lookup.
@@ -30,14 +32,19 @@ class SignalService {
 
   final ApiService _api = ApiService();
 
+  /// Which device of the account this phone is.
+  final OwnDevice ownDevice = OwnDevice();
+
+  /// Which devices each contact has, as last learned.
+  final DeviceDirectory deviceDirectory = DeviceDirectory();
+
   late SQLiteSignalStore _store;
   bool _isInitialized = false;
 
   /// Bundle fetches consume a one-time prekey on the server, so concurrent
   /// session setups for the same contact share one request.
-  final Map<String, Future<bool>> _pendingSessions = {};
+  final Map<String, Future<List<int>>> _pendingSessions = {};
 
-  static const String deviceId = 'main';
   static const int _initialPreKeyCount = 100;
   static const int _refillPreKeyCount = 50;
   static const int _signedPreKeyId = 0;
@@ -61,8 +68,9 @@ class SignalService {
     _isInitialized = true;
   }
 
-  SignalProtocolAddress _getAddress(String userId) =>
-      SignalProtocolAddress(userId, 1);
+  /// A device of a person. Each device has its own identity and sessions.
+  SignalProtocolAddress _getAddress(String userId, [int device = 1]) =>
+      SignalProtocolAddress(userId, device);
 
   // --- Key lifecycle ---
 
@@ -127,7 +135,7 @@ class SignalService {
     }
 
     final res = await _api.uploadPrekeys({
-      'device_id': deviceId,
+      'device_id': await ownDevice.id(),
       'identity_key': base64Encode(identityKeyPair.getPublicKey().serialize()),
       'signed_prekey': base64Encode(
         signedPreKey.getKeyPair().publicKey.serialize(),
@@ -192,62 +200,91 @@ class SignalService {
     await prefs.remove(_nextPreKeyIdPref);
     // Who held our group keys goes with the keys.
     await PrefsGroupKeyLedger().clear();
+    // And so does which device this was, and who else has which.
+    await ownDevice.reset();
+    await deviceDirectory.clear();
   }
 
   // --- Sessions ---
 
-  Future<bool> establishSessionIfNeeded(String remoteUserId) {
-    return _pendingSessions[remoteUserId] ??= _establishSession(remoteUserId)
+  /// Makes sure there is a session with at least one device of the person.
+  Future<bool> establishSessionIfNeeded(String remoteUserId) async =>
+      (await establishSessions(remoteUserId)).isNotEmpty;
+
+  /// Makes sure there is a session with each device the person has, and says
+  /// which devices those are (none if they have no keys). The list is the one
+  /// this phone last learned: if it is wrong the server says so when a message
+  /// goes out, and [refreshDevices] fetches the real one.
+  Future<List<int>> establishSessions(String remoteUserId) {
+    return _pendingSessions[remoteUserId] ??= _establishSessions(remoteUserId)
         .whenComplete(() {
           _pendingSessions.remove(remoteUserId);
         });
   }
 
-  Future<bool> _establishSession(String remoteUserId) async {
+  Future<List<int>> _establishSessions(String remoteUserId) async {
     await initStore();
-    final address = _getAddress(remoteUserId);
-    if (await _store.containsSession(address)) return true;
-
-    try {
-      final response = await _api.getPrekeyBundle(
-        remoteUserId,
-        deviceId: deviceId,
-      );
-      final data = ApiService.dataMap(response.data);
-
-      final identityKeyStr = data['identity_key'];
-      final signedPreKeyStr = data['signed_prekey'];
-      final signatureStr = data['signature'];
-      if (identityKeyStr == null ||
-          signedPreKeyStr == null ||
-          signatureStr == null) {
-        debugPrint("E2EE: bundle for $remoteUserId is incomplete");
-        return false;
+    final known = await deviceDirectory.devicesOf(remoteUserId);
+    if (known != null && known.isNotEmpty) {
+      var complete = true;
+      for (final device in known) {
+        if (!await _store.containsSession(_getAddress(remoteUserId, device))) {
+          complete = false;
+          break;
+        }
       }
+      if (complete) return known;
+    } else if (await _store.containsSession(_getAddress(remoteUserId, 1))) {
+      // A contact from before several devices: assume the one device. If they
+      // have more, the server says so with the first message.
+      return [1];
+    }
+    return refreshDevices(remoteUserId);
+  }
 
-      // One-time prekeys run out; X3DH still works with the signed prekey.
-      final otpBody = data['one_time_prekey_body'] as String?;
-      final otpId = data['one_time_prekey_id'] as int?;
+  /// Asks the server for the person's devices and sets up a session with each
+  /// one we don't have. Asking uses up one one-time prekey of each device, so
+  /// this is only done when the list is unknown or known to be out of date.
+  Future<List<int>> refreshDevices(String remoteUserId) async {
+    await initStore();
+    try {
+      final response = await _api.getPrekeyBundles(remoteUserId);
+      final list = ApiService.dataMap(response.data)['devices'];
+      if (list is! List || list.isEmpty) return [];
 
-      final bundle = PreKeyBundle(
-        0,
-        1,
-        otpBody != null ? otpId : null,
-        otpBody != null ? Curve.decodePoint(base64Decode(otpBody), 0) : null,
-        _signedPreKeyId,
-        Curve.decodePoint(base64Decode(signedPreKeyStr), 0),
-        base64Decode(signatureStr),
-        IdentityKey(Curve.decodePoint(base64Decode(identityKeyStr), 0)),
-      );
+      final numbers = <int>[];
+      for (final item in list) {
+        final data = Map<String, dynamic>.from(item as Map);
+        final device = (data['device_number'] as num?)?.toInt() ?? 1;
+        final address = _getAddress(remoteUserId, device);
+        if (!await _store.containsSession(address)) {
+          if (!await _buildSession(address, data)) continue;
+        }
+        numbers.add(device);
+      }
+      numbers.sort();
+      await deviceDirectory.remember(remoteUserId, numbers);
+      return numbers;
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        // No keys, or a server that doesn't have the list yet: one device.
+        return await _establishSingleSession(remoteUserId) ? [1] : [];
+      }
+      debugPrint("E2EE: bundle fetch failed for $remoteUserId: ${e.message}");
+      return [];
+    } catch (e) {
+      debugPrint("E2EE: session setup with $remoteUserId failed: $e");
+      return [];
+    }
+  }
 
-      await SessionBuilder(
-        _store,
-        _store,
-        _store,
-        _store,
-        address,
-      ).processPreKeyBundle(bundle);
-      return true;
+  /// The way before several devices: one bundle, for the first device.
+  Future<bool> _establishSingleSession(String remoteUserId) async {
+    final address = _getAddress(remoteUserId, 1);
+    if (await _store.containsSession(address)) return true;
+    try {
+      final response = await _api.getPrekeyBundle(remoteUserId);
+      return await _buildSession(address, ApiService.dataMap(response.data));
     } on DioException catch (e) {
       debugPrint(
         e.response?.statusCode == 404
@@ -261,18 +298,59 @@ class SignalService {
     }
   }
 
+  /// Builds a session with the device [address] from its prekey bundle, as the
+  /// server sent it. False if the bundle is incomplete.
+  Future<bool> _buildSession(
+    SignalProtocolAddress address,
+    Map<String, dynamic> data,
+  ) async {
+    final identityKeyStr = data['identity_key'];
+    final signedPreKeyStr = data['signed_prekey'];
+    final signatureStr = data['signature'];
+    if (identityKeyStr == null ||
+        signedPreKeyStr == null ||
+        signatureStr == null) {
+      debugPrint("E2EE: bundle for ${address.getName()} is incomplete");
+      return false;
+    }
+
+    // One-time prekeys run out; X3DH still works with the signed prekey.
+    final otpBody = data['one_time_prekey_body'] as String?;
+    final otpId = data['one_time_prekey_id'] as int?;
+
+    final bundle = PreKeyBundle(
+      0,
+      address.getDeviceId(),
+      otpBody != null ? otpId : null,
+      otpBody != null ? Curve.decodePoint(base64Decode(otpBody), 0) : null,
+      _signedPreKeyId,
+      Curve.decodePoint(base64Decode(signedPreKeyStr), 0),
+      base64Decode(signatureStr),
+      IdentityKey(Curve.decodePoint(base64Decode(identityKeyStr), 0)),
+    );
+
+    await SessionBuilder(
+      _store,
+      _store,
+      _store,
+      _store,
+      address,
+    ).processPreKeyBundle(bundle);
+    return true;
+  }
+
   /// Starts over with a contact: forgets the session and the pinned identity
   /// key (so a reinstalled contact is trusted again), then builds a new one.
   Future<bool> forceResetSession(String remoteUserId) async {
     await initStore();
-    final address = _getAddress(remoteUserId);
-    await _store.deleteSession(address);
+    await _store.deleteAllSessions(remoteUserId);
     final db = await DatabaseHelper.instance.database;
     await db.delete(
       'signal_identities',
-      where: 'address = ?',
-      whereArgs: [address.getName()],
+      where: 'address = ? OR address LIKE ?',
+      whereArgs: [remoteUserId, '$remoteUserId/%'],
     );
+    await deviceDirectory.forget(remoteUserId);
     return establishSessionIfNeeded(remoteUserId);
   }
 
@@ -283,19 +361,31 @@ class SignalService {
 
   // --- Encryption ---
 
-  /// Encrypts [plaintext] for a contact and returns the wire envelope.
-  Future<String> encryptDirect(String remoteUserId, String plaintext) {
-    return _serial(() => _encrypt(remoteUserId, plaintext));
+  /// Encrypts [plaintext] for one device of a contact and returns the wire
+  /// envelope. Without [device] it is the contact's first device, which is the
+  /// only one for most people.
+  Future<String> encryptDirect(
+    String remoteUserId,
+    String plaintext, {
+    int? device,
+  }) async {
+    final number =
+        device ?? (await deviceDirectory.devicesOf(remoteUserId))?.first ?? 1;
+    return _serial(() => _encrypt(remoteUserId, number, plaintext));
   }
 
-  Future<String> _encrypt(String remoteUserId, String plaintext) async {
+  Future<String> _encrypt(
+    String remoteUserId,
+    int device,
+    String plaintext,
+  ) async {
     await initStore();
     final cipher = SessionCipher(
       _store,
       _store,
       _store,
       _store,
-      _getAddress(remoteUserId),
+      _getAddress(remoteUserId, device),
     );
     final message = await cipher.encrypt(
       Uint8List.fromList(utf8.encode(plaintext)),
@@ -313,6 +403,7 @@ class SignalService {
     String senderId,
     String content, {
     String? groupId,
+    int senderDevice = 1,
   }) async {
     final envelope = MessageEnvelope.tryParse(content);
     if (envelope == null) return content;
@@ -322,7 +413,7 @@ class SignalService {
     }
 
     try {
-      return await _serial(() => _decrypt(senderId, envelope));
+      return await _serial(() => _decrypt(senderId, senderDevice, envelope));
     } catch (e) {
       debugPrint("E2EE: decrypt failed from $senderId: $e");
       final error = e.toString();
@@ -405,14 +496,18 @@ class SignalService {
   Future<void> rotateGroupKey(String groupId, String myId) =>
       _serial(() async => (await _group()).rotate(groupId, myId));
 
-  Future<String> _decrypt(String senderId, MessageEnvelope envelope) async {
+  Future<String> _decrypt(
+    String senderId,
+    int senderDevice,
+    MessageEnvelope envelope,
+  ) async {
     await initStore();
     final cipher = SessionCipher(
       _store,
       _store,
       _store,
       _store,
-      _getAddress(senderId),
+      _getAddress(senderId, senderDevice),
     );
     final bytes = base64Decode(envelope.body);
 

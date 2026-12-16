@@ -439,6 +439,12 @@ class ApiService {
     );
   }
 
+  /// A prekey bundle for each device the person has. Asking uses up one
+  /// one-time prekey of each.
+  Future<Response> getPrekeyBundles(String userId) {
+    return _dio.get("/e2ee/bundles/$userId");
+  }
+
   Future<Response> getVerification(String userId) {
     return _dio.get("/e2ee/verify/$userId");
   }

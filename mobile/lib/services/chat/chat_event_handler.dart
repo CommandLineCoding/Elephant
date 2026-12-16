@@ -305,6 +305,7 @@ class ChatEventHandler {
       senderId,
       rawContent,
       groupId: _id(data['group_id']),
+      senderDevice: Message.fromJson(data).senderDevice,
     );
 
     // A group key, or a request for one, from another member: handled here and

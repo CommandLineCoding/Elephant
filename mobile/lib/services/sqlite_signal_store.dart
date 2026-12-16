@@ -3,8 +3,14 @@ import 'dart:typed_data';
 import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'db_services.dart';
+import 'signal/device_address.dart';
 
 class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
+  /// What a session or identity with [address] is saved under: its name, plus
+  /// its device when that isn't the first.
+  static String keyOf(SignalProtocolAddress address) =>
+      storeKeyFor(address.getName(), address.getDeviceId());
+
   String _toB64(Uint8List bytes) => base64Encode(bytes);
 
   Uint8List _fromB64(String b64) => base64Decode(b64);
@@ -53,13 +59,13 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
         'signal_identities',
         {'identity_key': _toB64(identityKey.serialize())},
         where: 'address = ?',
-        whereArgs: [address.getName()],
+        whereArgs: [keyOf(address)],
       );
       return true;
     }
 
     await db.insert('signal_identities', {
-      'address': address.getName(),
+      'address': keyOf(address),
       'identity_key': _toB64(identityKey.serialize()),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
 
@@ -72,7 +78,7 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
     final res = await db.query(
       'signal_identities',
       where: 'address = ?',
-      whereArgs: [address.getName()],
+      whereArgs: [keyOf(address)],
     );
     if (res.isEmpty) return null;
 
@@ -202,7 +208,7 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
     final res = await db.query(
       'signal_sessions',
       where: 'address = ?',
-      whereArgs: [address.getName()],
+      whereArgs: [keyOf(address)],
     );
     if (res.isEmpty) {
       return SessionRecord();
@@ -214,7 +220,18 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
 
   @override
   Future<List<int>> getSubDeviceSessions(String name) async {
-    return [1];
+    final db = await DatabaseHelper.instance.database;
+    final rows = await db.query(
+      'signal_sessions',
+      where: 'address = ? OR address LIKE ?',
+      whereArgs: [name, '$name/%'],
+    );
+    final devices = <int>{};
+    for (final row in rows) {
+      final device = deviceOfStoreKey(name, row['address'] as String);
+      if (device != null) devices.add(device);
+    }
+    return devices.toList()..sort();
   }
 
   @override
@@ -224,7 +241,7 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
   ) async {
     final db = await DatabaseHelper.instance.database;
     await db.insert('signal_sessions', {
-      'address': address.getName(),
+      'address': keyOf(address),
       'record': _toB64(record.serialize()),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -235,7 +252,7 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
     final res = await db.query(
       'signal_sessions',
       where: 'address = ?',
-      whereArgs: [address.getName()],
+      whereArgs: [keyOf(address)],
     );
     return res.isNotEmpty;
   }
@@ -246,14 +263,18 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
     await db.delete(
       'signal_sessions',
       where: 'address = ?',
-      whereArgs: [address.getName()],
+      whereArgs: [keyOf(address)],
     );
   }
 
   @override
   Future<void> deleteAllSessions(String name) async {
     final db = await DatabaseHelper.instance.database;
-    await db.delete('signal_sessions', where: 'address = ?', whereArgs: [name]);
+    await db.delete(
+      'signal_sessions',
+      where: 'address = ? OR address LIKE ?',
+      whereArgs: [name, '$name/%'],
+    );
   }
 
   @override

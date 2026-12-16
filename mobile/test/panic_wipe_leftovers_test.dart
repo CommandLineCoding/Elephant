@@ -50,6 +50,9 @@ void main() {
     // Every setting the app saves, with one group for the keys made per group.
     SharedPreferences.setMockInitialValues({
       'app_theme': 1,
+      // Which device this was and who else has which, from linking devices.
+      'device_number': 2,
+      'device_directory': '{"u1":[1,2]}',
       'reduce_motion': 'on',
       'message_text_size': 'large',
       'chat_wallpaper': 'dots',
