@@ -197,6 +197,17 @@ func (h *WSHub) sendToUser(userID string, b []byte) bool {
 	return enqueueAll(h.connectionsOf(userID), b)
 }
 
+// sendToOtherDevices queues b on each of the user's devices except one, which is
+// how a message sent from a device reaches the account's other devices. It
+// never blocks.
+func (h *WSHub) sendToOtherDevices(userID string, except int, b []byte) {
+	for _, c := range h.connectionsOf(userID) {
+		if c.Device != except {
+			c.enqueue(b)
+		}
+	}
+}
+
 // sendToDevice queues b for one device of the user, and reports whether that
 // device had a live connection to queue it on.
 func (h *WSHub) sendToDevice(userID string, device int, b []byte) bool {
@@ -771,6 +782,9 @@ func (c *WSClient) ReadPump() {
 				}
 				// Members with no live connection get a push ping instead.
 				pingUsers(incoming.Silent, Hub.sendToUsers(members, c.UserID, outboundBytes))
+				// The sender's other devices get it too, as a message they sent,
+				// so a group reads the same on each of them.
+				Hub.sendToOtherDevices(c.UserID, c.Device, encode(incoming.Content, true))
 			} else {
 				// A request is delivered, but nobody is woken for it.
 				if !Hub.sendToUser(incoming.ReceiverID, outboundBytes) && !incoming.Request {
