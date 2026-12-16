@@ -2073,6 +2073,8 @@ Returns messages between you and another user, newest first.
 
 **Each device reads its own copy.** With several [devices](#14-devices-on-your-account), the server answers for the device that is asking (the device its session belongs to). A message sent with [copies](#1-send-chat-message) comes back with `content` set to **that device's copy**. A device sees only messages it can read: ones sent with a copy for it, ones it sent itself, and (for the receiver's lowest device) the message's own content. So **a device linked later doesn't see older messages**. For an account with one device nothing changes. The conversation list (`GET /api/messages/conversations`) works the same way: the last message and the unread count are the ones this device can read. Deleting a message for everyone deletes its copies too.
 
+**Silent messages.** A message sent with `silent: true` (an action such as a reaction, or the keys two apps swap for a group) comes back with `"silent": true`; the field is left out for any other message. An app that can't open one doesn't show a placeholder for it. A group's messages carry it the same way.
+
 #### `200 OK`
 
 ```json

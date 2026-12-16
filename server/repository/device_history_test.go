@@ -198,3 +198,25 @@ func TestAMessageSentOverRESTRecordsItsDevice(t *testing.T) {
 		t.Error("another device saw a message it has no copy of")
 	}
 }
+
+func TestTheHistoryTellsSilentMessagesFromOrdinaryOnes(t *testing.T) {
+	alice, bob := contactTestUser(t, "dh6a"), contactTestUser(t, "dh6b")
+	now := time.Now().Add(-time.Minute)
+	plain := fanOutMessage(t, alice, bob, 1, 1, "hello", now, nil)
+	quiet := fanOutMessage(t, alice, bob, 1, 1, "keys", now.Add(time.Second), nil)
+	if _, err := config.DB.Exec(context.Background(), `UPDATE messages SET silent = TRUE WHERE id = $1::uuid`, quiet); err != nil {
+		t.Fatal(err)
+	}
+
+	msgs, err := NewMessageRepository().GetChatHistory(context.Background(), bob, 1, alice, time.Now().Add(time.Hour), 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	silent := map[string]bool{}
+	for _, m := range msgs {
+		silent[m.ID] = m.Silent
+	}
+	if len(silent) != 2 || silent[plain] || !silent[quiet] {
+		t.Fatalf("silent flags = %v, want only %s silent", silent, quiet)
+	}
+}
