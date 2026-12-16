@@ -70,6 +70,10 @@ class SignalService {
   /// own account's: that one is told another way), with its number(s).
   void Function(String userId, List<int> added)? onContactDevicesAdded;
 
+  /// Told when one of our own account's devices has been removed: it held the
+  /// group keys we gave out, so they have to be changed.
+  void Function(List<int> removed)? onOwnDevicesRemoved;
+
   late SQLiteSignalStore _store;
   bool _isInitialized = false;
 
@@ -339,6 +343,10 @@ class SignalService {
       final added = devicesAdded(before, numbers);
       if (except == null && added != null && added.isNotEmpty) {
         onContactDevicesAdded?.call(remoteUserId, added);
+      }
+      final removed = devicesRemoved(before, numbers);
+      if (except != null && removed != null && removed.isNotEmpty) {
+        onOwnDevicesRemoved?.call(removed);
       }
       return numbers;
     } on DioException catch (e) {

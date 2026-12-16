@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:mobile/services/group_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,9 @@ abstract class GroupKeyLedger {
   Future<Set<String>?> recipients(String groupId);
 
   Future<void> save(String groupId, Set<String> userIds);
+
+  /// The groups we have shared a key in.
+  Future<List<String>> groups();
 
   /// Forgets everything, at sign-out.
   Future<void> clear();
@@ -36,6 +40,15 @@ class PrefsGroupKeyLedger implements GroupKeyLedger {
   }
 
   @override
+  Future<List<String>> groups() async {
+    final prefs = await SharedPreferences.getInstance();
+    return [
+      for (final key in prefs.getKeys())
+        if (key.startsWith(_prefix)) key.substring(_prefix.length),
+    ];
+  }
+
+  @override
   Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();
     for (final key in prefs.getKeys().where((k) => k.startsWith(_prefix))) {
@@ -51,6 +64,11 @@ class PrefsGroupKeyLedger implements GroupKeyLedger {
 /// messages are sent as before, so nobody is cut off by an app that hasn't
 /// updated. Once the server requires encryption, it refuses the rest.
 class GroupEncryption {
+  /// Kept in the ledger in place of the people who hold our key when it has to
+  /// be changed but that didn't work yet. It is no one in the group.
+  @visibleForTesting
+  static const rotatePending = 'rotate-pending';
+
   GroupEncryption({
     required this.keys,
     required this.ledger,
@@ -123,6 +141,35 @@ class GroupEncryption {
     if (await ledger.recipients(groupId) == null) return;
     await _keepKeyInStep(groupId, members);
   });
+
+  /// One of our own devices was removed. It was handed the keys our other
+  /// devices hold, and ours, so in every group we have a key in we make a new
+  /// one and give it to everyone who remains. (Each of our devices does this
+  /// for its own key.) A group that isn't encrypted yet has no key to change.
+  Future<void> ownDeviceRemoved() async {
+    for (final groupId in await ledger.groups()) {
+      try {
+        await _serial(groupId, () async {
+          final members = await _members(groupId, fresh: true);
+          if (_unsupporting(members).isNotEmpty) return;
+          if (!await keys.crypto.hasOwnKey(groupId)) return;
+          final others = {
+            for (final m in members)
+              if (_id(m.userId) != _id(myId())) _id(m.userId),
+          };
+          await keys.crypto.rotate(groupId);
+          final sent = await keys.shareWith(groupId, others);
+          await ledger.save(groupId, sent.toSet());
+        });
+      } catch (e) {
+        // Note that the key has to change, so the next message in the group
+        // (or change of members) makes a new one: the ledger now lists someone
+        // who isn't in the group.
+        debugPrint("Couldn't change our key in $groupId: $e");
+        await ledger.save(groupId, {rotatePending});
+      }
+    }
+  }
 
   Future<void> _keepKeyInStep(
     String groupId,

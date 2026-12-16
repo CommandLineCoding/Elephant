@@ -124,6 +124,12 @@ Future<void> main(List<String> args) async {
   );
   activeChatController.groupEncryption = groupEncryption;
 
+  // One of our own devices was removed: it holds the group keys our other
+  // devices gave out, so each of our keys is changed.
+  SignalService().onOwnDevicesRemoved = (_) {
+    unawaited(groupEncryption.ownDeviceRemoved());
+  };
+
   // A contact added a device: say so in their chat, so the person can check
   // their safety number.
   SignalService().onContactDevicesAdded = (userId, added) {

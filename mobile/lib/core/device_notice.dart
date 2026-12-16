@@ -48,6 +48,17 @@ List<int>? devicesAdded(List<int>? before, List<int> after) {
   ]..sort();
 }
 
+/// The devices that were in [before] and aren't in [after], lowest first. Null
+/// if the phone had no list [before].
+List<int>? devicesRemoved(List<int>? before, List<int> after) {
+  if (before == null) return null;
+  final now = after.toSet();
+  return [
+    for (final d in before.toSet())
+      if (!now.contains(d)) d,
+  ]..sort();
+}
+
 /// Whether a contact counts as verified: the server says so, and every device
 /// they have now was checked. Someone verified before several devices existed
 /// has no list of what was checked ([verified] null), which means device 1.

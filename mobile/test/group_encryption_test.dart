@@ -34,6 +34,8 @@ class _Ledger implements GroupKeyLedger {
   Future<void> save(String g, Set<String> ids) async =>
       data[g.toLowerCase()] = {...ids};
   @override
+  Future<List<String>> groups() async => data.keys.toList();
+  @override
   Future<void> clear() async => data.clear();
 }
 
@@ -43,6 +45,7 @@ class _World {
   final Map<String, bool> members = {}; // id -> supports group encryption
   int memberFetches = 0;
   final Set<String> unreachable = {};
+  bool membersFail = false;
   DateTime now = DateTime(2026, 11, 29, 12);
 
   _Phone phone(String id) => phones[id] ??= _Phone(this, id);
@@ -59,6 +62,7 @@ class _Phone {
       clock: () => world.now,
       membersOf: (_) async {
         world.memberFetches++;
+        if (world.membersFail) throw StateError('offline');
         return [
           for (final e in world.members.entries)
             GroupMemberInfo(e.key, supportsGroupE2EE: e.value),
@@ -210,6 +214,108 @@ void main() {
       final later = await alice.send(g, 'after dave');
       expect(await dave.read(g, 'alice', later), 'after dave');
       expect(await dave.read(g, 'alice', earlier), isNull);
+    });
+
+    group('when one of our own devices is removed', () {
+      /// A device of alice's that was given her key and then removed.
+      Future<_Phone> removedDevice(_Phone alice) async {
+        final ghost = w.phone('ghost');
+        await ghost.crypto.accept(
+          g,
+          'alice',
+          await alice.crypto.distribution(g, 'alice'),
+        );
+        return ghost;
+      }
+
+      test(
+        'the key is changed, so the removed device can not read on',
+        () async {
+          final alice = w.phone('alice'), bob = w.phone('bob');
+          w.phone('carol');
+          final first = await alice.send(g, 'before');
+          final ghost = await removedDevice(alice);
+          // It can read what is sent with the key it was given.
+          final between = await alice.send(g, 'between');
+          expect(await ghost.read(g, 'alice', between), 'between');
+
+          await alice.encryption.ownDeviceRemoved();
+
+          final next = await alice.send(g, 'after');
+          expect(await bob.read(g, 'alice', next), 'after');
+          expect(await w.phones['carol']!.read(g, 'alice', next), 'after');
+          expect(await ghost.read(g, 'alice', next), isNull);
+          // Earlier messages stay readable to those who have them.
+          expect(await bob.read(g, 'alice', first), 'before');
+          expect(await alice.ledger.recipients(g), {'bob', 'carol'});
+        },
+      );
+
+      test('every group we have a key in gets a new one', () async {
+        final alice = w.phone('alice'), bob = w.phone('bob');
+        w.phone('carol');
+        await alice.send(g, 'one');
+        await alice.send('group-2', 'two');
+        final ghost = await removedDevice(alice);
+
+        await alice.encryption.ownDeviceRemoved();
+
+        for (final group in [g, 'group-2']) {
+          final next = await alice.send(group, 'after');
+          expect(await bob.read(group, 'alice', next), 'after', reason: group);
+        }
+        final late = await alice.send(g, 'late');
+        expect(await ghost.read(g, 'alice', late), isNull);
+      });
+
+      test('a group we never sent in is left alone', () async {
+        final alice = w.phone('alice');
+        w.phone('bob');
+        w.phone('carol');
+        await alice.encryption.ownDeviceRemoved();
+        expect(await alice.ledger.recipients(g), isNull);
+        expect(await alice.crypto.hasOwnKey(g, 'alice'), isFalse);
+      });
+
+      test('a group whose key is gone is not given one here', () async {
+        final alice = w.phone('alice');
+        w.phone('bob');
+        w.phone('carol');
+        await alice.ledger.save(g, {'bob'});
+        await alice.encryption.ownDeviceRemoved();
+        expect(await alice.crypto.hasOwnKey(g, 'alice'), isFalse);
+        expect(await alice.ledger.recipients(g), {'bob'});
+      });
+
+      test('a group that is not encrypted yet is left alone', () async {
+        final alice = w.phone('alice');
+        w.phone('bob');
+        w.phone('carol');
+        await alice.send(g, 'one');
+        w.join('old-app', supports: false);
+        final before = await alice.crypto.distribution(g, 'alice');
+        await alice.encryption.ownDeviceRemoved();
+        expect(await alice.crypto.distribution(g, 'alice'), before);
+      });
+
+      test('if it could not be done, the next message does it', () async {
+        final alice = w.phone('alice'), bob = w.phone('bob');
+        w.phone('carol');
+        await alice.send(g, 'one');
+        final ghost = await removedDevice(alice);
+
+        w.membersFail = true;
+        await alice.encryption.ownDeviceRemoved();
+        w.membersFail = false;
+        expect(await alice.ledger.recipients(g), {
+          GroupEncryption.rotatePending,
+        });
+
+        final next = await alice.send(g, 'two');
+        expect(await bob.read(g, 'alice', next), 'two');
+        expect(await ghost.read(g, 'alice', next), isNull);
+        expect(await alice.ledger.recipients(g), {'bob', 'carol'});
+      });
     });
 
     test('someone who leaves can not read what comes next', () async {
