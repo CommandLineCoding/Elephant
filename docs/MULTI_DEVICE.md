@@ -52,6 +52,8 @@ The app asks the server for the recipient's **device list** with a prekey bundle
 
 **How it is stored.** `messages` keeps one row per message, as before. Its `content` is the copy for the receiver's lowest-numbered device (`content_device` says which), and every other copy, including the sync copies, goes in `message_copies`. So history, receipts, edit, delete, expiry, export and the conversation list still see one message, a sync copy can't show up as a chat with yourself, and sending the same message ID again changes nothing. The server delivers each device only its own copy.
 
+**Who sent it.** Every chat frame, and every message in the history, carries `sender_device`, set by the server. Each device has its own sessions, so a reader needs it to know which session to decrypt with.
+
 **Stale lists.** The server checks the copies against the devices the two accounts have *now*. If they aren't exactly those devices, nothing is stored or delivered and the sender gets an `error` frame, `devices_changed`, with the current lists. It fetches the new bundles, encrypts again and sends the same message ID again. This is the only way the sender finds out, so a new device never silently misses a message.
 
 **Older apps.** A message with no copies still works between two accounts that each have one device. If either has several, it is refused with `update_required`, so a message never reaches only one of the devices.

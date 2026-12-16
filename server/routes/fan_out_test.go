@@ -525,3 +525,58 @@ func TestAnEditIsRefusedWhileEitherAccountHasSeveralDevices(t *testing.T) {
 		t.Errorf("a normal edit: %d", code)
 	}
 }
+
+func TestFramesAndHistoryTellWhichDeviceSentAMessage(t *testing.T) {
+	w := fanOutSetup(t)
+	id := services.NewSessionID()
+	// A reply to an existing message takes the path that adds a quote.
+	var original string
+	if err := config.DB.QueryRow(context.Background(),
+		`INSERT INTO messages (sender_id, receiver_id, content) VALUES ($1::uuid, $2::uuid, 'orig') RETURNING id::text`, w.bob.uid, w.alice.uid).Scan(&original); err != nil {
+		t.Fatal(err)
+	}
+
+	frame := w.chat(id, cp(w.bob.uid, 1, "to-bob-1"), cp(w.bob.uid, 2, "to-bob-2"), cp(w.alice.uid, 1, "to-alice-1"))
+	frame["reply_to_message_id"] = original
+	frame["sender_device"] = 9 // a client can't say which device it is
+	w.a2.send(t, frame)
+
+	for name, m := range map[string]map[string]interface{}{
+		"bob's first device":   w.b1.next(t, "chat"),
+		"bob's second device":  w.b2.next(t, "chat"),
+		"alice's phone (sync)": w.a1.next(t, "chat"),
+	} {
+		if m["sender_device"] != float64(2) {
+			t.Errorf("%s was told the sender is device %v, want 2", name, m["sender_device"])
+		}
+		if m["quoted_message"] == nil {
+			t.Errorf("%s: the reply lost its quote: %v", name, m)
+		}
+	}
+
+	// A plain message too, and the first device's number is 1.
+	plain := services.NewSessionID()
+	w.a1.send(t, w.chat(plain, w.allCopies(plain)...))
+	if got := w.b1.next(t, "chat")["sender_device"]; got != float64(1) {
+		t.Errorf("a message from device 1 says device %v", got)
+	}
+
+	// History says it too.
+	if _, _, found := storedContent(t, id); !found {
+		t.Fatal("not stored")
+	}
+	code, resp := callSessions(t, "GET", "/api/messages?with="+w.alice.uid, w.bob.phone.AccessToken)
+	raw, _ := json.Marshal(resp.Data)
+	var msgs []struct {
+		ID           string `json:"id"`
+		SenderDevice int    `json:"sender_device"`
+	}
+	_ = json.Unmarshal(raw, &msgs)
+	got := map[string]int{}
+	for _, m := range msgs {
+		got[m.ID] = m.SenderDevice
+	}
+	if code != 200 || got[id] != 2 {
+		t.Errorf("history says the sender device is %v (code %d), want 2", got[id], code)
+	}
+}
