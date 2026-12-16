@@ -72,7 +72,7 @@ Who is in a group, who sends, when, and how big a message is. The group's name a
 ## Other things this touches
 
 - **Chat backup** doesn't include sender keys (nor Signal sessions). After a restore, a phone sends `group_key_request` to each group's members and rotates its own key.
-- **Multi-device (v1.0.0)** will need one sender key per device. Nothing here makes that harder: the key is named by the sender's address (`SenderKeyName(groupId, address)`), and a device is part of the address.
+- **Multi-device (v1.0.0)** gives each device its own sender key, named by the sender's address (`SenderKeyName(groupId, address)`, and a device is part of the address). A key message goes to every device of each member, including your own other devices, and a device linked later asks for the keys it lacks. When one of your devices is removed, each remaining device makes a new key in every group it has one in. See [`MULTI_DEVICE.md`](MULTI_DEVICE.md).
 - **Disappearing messages** work as for direct chats: `expires_in` is outside the ciphertext, and the timer setting is itself a message.
 - **Safety numbers** don't change: SKDMs ride sessions that are verified one to one, so a changed identity key stops them like any other message.
 

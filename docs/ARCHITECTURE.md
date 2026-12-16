@@ -158,7 +158,13 @@ sequenceDiagram
   C->>D: replay history on reconnect
 ```
 
-## 5. Chat backup (on the phone)
+## 5. Devices
+
+An account can have up to five devices (off until the server's `MULTI_DEVICE` setting is on). Each has its own Signal identity, and the Signal address is `(userId, deviceNumber)`. The hub keeps one connection per device, not per user, and presence stays per user: a person is online if any device is.
+
+A direct message is sent as one ciphertext for each device of the recipient plus a sync copy for each of the sender's other devices (`copies` on the chat frame). The server keeps one row in `messages` (the copy for the receiver's lowest device) and the rest in `message_copies`, and each device reads its own copy in the history. A call offer is sealed the same way, and once a device answers, the call is between that device and the caller's. A new device is added by approval from one already signed in, never by password. The whole design, with what was built and its limits, is in [`MULTI_DEVICE.md`](MULTI_DEVICE.md).
+
+## 6. Chat backup (on the phone)
 
 Messages live only on the phone, and the server can't read them, so a backup is made by the app and never touches the server.
 
