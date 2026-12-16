@@ -457,6 +457,21 @@ func (h *WSHub) announceGroup(groupID string, membersChanged bool) {
 	h.sendToUsers(members, "", bytes)
 }
 
+// DisconnectDevice closes the live WebSocket of one of the user's devices, if
+// it has one. It is how removing a device cuts it off at once.
+func (h *WSHub) DisconnectDevice(userID string, device int) {
+	if c := h.clientFor(userID, device); c != nil {
+		c.Close()
+	}
+}
+
+// PublishDevicesChanged tells the user's connected devices that the list of
+// devices on the account changed, so each loads it again.
+func (h *WSHub) PublishDevicesChanged(userID string) {
+	bytes, _ := json.Marshal(map[string]string{"type": "devices_changed"})
+	h.sendToUser(userID, bytes)
+}
+
 // DisconnectSession closes the user's live WebSocket if it belongs to
 // sessionID, which is how signing a device out cuts it off at once. A
 // connection from another of their devices is left alone.

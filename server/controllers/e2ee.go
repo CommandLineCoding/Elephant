@@ -122,8 +122,16 @@ func HandleResetKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sid, _ := r.Context().Value(middlewares.SessionIDKey).(string)
+	device, err := repository.NewRefreshTokenRepository().SessionDevice(r.Context(), uid, sid)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to find this device"})
+		return
+	}
+
 	svc := services.NewE2EEService()
-	if err := svc.ResetKeys(r.Context(), uid, req.Password); err != nil {
+	if err := svc.ResetKeys(r.Context(), uid, req.Password, device); err != nil {
 		if respondIfBusy(w, err) {
 			return
 		}

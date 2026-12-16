@@ -34,6 +34,8 @@ func UserRoute(router chi.Router) {
 	router.Post("/me/2fa/setup", controllers.HandleTwoFactorSetup)
 	router.With(codeLimiter.Limit).Post("/me/2fa/enable", controllers.HandleTwoFactorEnable)
 	router.With(codeLimiter.Limit).Post("/me/2fa/disable", controllers.HandleTwoFactorDisable)
+	router.Get("/me/devices", controllers.HandleListDevices)
+	router.Delete("/me/devices/{number}", controllers.HandleRemoveDevice)
 	router.Get("/me/sessions", controllers.HandleListSessions)
 	router.Delete("/me/sessions", controllers.HandleDeleteOtherSessions)
 	router.Delete("/me/sessions/{id}", controllers.HandleDeleteSession)

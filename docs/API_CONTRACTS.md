@@ -99,6 +99,8 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | GET | [/api/users/me/sessions](#11-signed-in-devices) | Yes | List the devices you are signed in on |
 | DELETE | [/api/users/me/sessions/{id}](#11-signed-in-devices) | Yes | Sign one device out |
 | DELETE | [/api/users/me/sessions](#11-signed-in-devices) | Yes | Sign out every device but this one |
+| GET | [/api/users/me/devices](#14-devices-on-your-account) | Yes | List the devices that can read your messages |
+| DELETE | [/api/users/me/devices/{number}](#14-devices-on-your-account) | Yes | Remove one of them |
 | GET | [/api/calls/ice-servers](#ice-servers) | Yes | STUN/TURN servers and credentials for a call (rate limited) |
 | GET | [/api/calls/pending](#pending-call) | Yes | The call ringing for you, after a push woke the app (rate limited) |
 | POST | [/api/calls/{id}/decline](#decline-a-call) | Yes | Turn down a ringing call without a WebSocket (rate limited) |
@@ -136,7 +138,7 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | GET | [/api/e2ee/bundle/{userId}?device_id=](#2-fetch-prekey-bundle) | Yes | Fetch a user's prekey bundle (consumes one one-time prekey) |
 | POST | [/api/e2ee/verify](#3-set-contact-verification) | Yes | Mark a contact's identity key as verified or unverified |
 | GET | [/api/e2ee/verify/{userId}](#4-get-contact-verification) | Yes | Get your verification status for a contact |
-| POST | [/api/e2ee/reset](#5-reset-encryption-keys) | Yes | Wipe all of your server-side keys (password re-auth) |
+| POST | [/api/e2ee/reset](#5-reset-encryption-keys) | Yes | Wipe the server-side keys of this device (password re-auth) |
 
 ---
 
@@ -1116,6 +1118,45 @@ The [privacy settings](#12-privacy-settings) apply to everyone. A per-person set
 
 If the server can't load a per-person setting, it fails closed: a read receipt or typing indicator is not sent, and a status is not shown, rather than revealing more than the setting allows. Group chats are not affected by `read_receipts` or `typing` settings; they follow the global settings.
 
+### 14. Devices on your account
+
+A device is something that can read your messages: it has its own keys. Every account has had one device so far, **device 1**. These endpoints list the devices and remove one. They are the groundwork for using one account on several devices (see [`docs/MULTI_DEVICE.md`](MULTI_DEVICE.md)): until linking is available, an account has only device 1.
+
+Each signed-in [session](#11-signed-in-devices) belongs to one device. This is not the same list as the sessions: a session is a sign-in, a device is a set of keys.
+
+- **URL:** `/api/users/me/devices`
+- **Authentication Required:** `YES`
+
+#### `GET /api/users/me/devices`
+
+The account's devices, the first one first. `current` is true for the device that is asking (device 1 for a token from before sessions).
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "device_number": 1,
+      "name": "",
+      "added_at": "<Timestamp>",
+      "features": ["group_e2ee"],
+      "current": true
+    }
+  ]
+}
+```
+
+`name` is an empty string for a device that never had one.
+
+#### `DELETE /api/users/me/devices/{number}`
+
+Removes a device: its keys and one-time prekeys, the message copies waiting for it and its signed-in sessions are deleted, its WebSocket is closed at once, and the account's other devices get a [`devices_changed`](#14-devices-changed) event. The number is never given to another device. It can be the device that is asking, which signs it out.
+
+- `200 OK`: `{ "success": true }`
+- `400 Bad Request`: `"Invalid device number"` (not a number from 1 to 255).
+- `404 Not Found`: `"No such device"`, including a device that belongs to someone else.
+- `409 Conflict`: `"This is your only device, so it can't be removed"`.
+
 ## Reports Endpoints
 
 Blocking stops someone reaching you; a report tells the server's admin. Direct messages are end-to-end encrypted, so the server can't see what was said. A report can include a few messages that the reporter's phone attaches as plain text, after asking the reporter.
@@ -1719,6 +1760,16 @@ Sent to the author the first time a recipient [marks their status seen](#mark-a-
   "status_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
   "viewer_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
   "viewed_at": "<Timestamp>"
+}
+```
+
+#### 14. Devices Changed
+
+Sent to every connected device of an account when its list of [devices](#14-devices-on-your-account) changes, so each loads the list again. It has no content.
+
+```json
+{
+  "type": "devices_changed"
 }
 ```
 
@@ -2806,7 +2857,7 @@ Records whether you have verified a contact's identity key (e.g. by comparing sa
 
 ### 5. Reset Encryption Keys
 
-Deletes all of your devices, identity keys and one-time prekeys, and marks every other user's verification of you as unverified. Afterwards, generate and [upload](#1-upload-prekey-bundle) a new bundle.
+Deletes the identity keys and one-time prekeys of **the device that is asking**, and the encrypted message copies waiting for it, and marks every other user's verification of you as unverified. If your account has other [devices](#14-devices-on-your-account), they keep their keys. (A token from before sessions is device 1.) Afterwards, generate and [upload](#1-upload-prekey-bundle) a new bundle.
 
 - **URL:** `/api/e2ee/reset`
 - **Method:** `POST`
