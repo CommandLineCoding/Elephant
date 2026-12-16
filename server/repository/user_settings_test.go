@@ -81,7 +81,7 @@ func TestReadStateIsHiddenFromTheSenderWhenReceiptsAreOff(t *testing.T) {
 	}
 
 	readByAlice := func() (history, chatList bool) {
-		msgs, err := repo.GetChatHistory(ctx, alice, bob, time.Now().Add(time.Hour), 10)
+		msgs, err := repo.GetChatHistory(ctx, alice, 1, bob, time.Now().Add(time.Hour), 10)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestReadStateIsHiddenFromTheSenderWhenReceiptsAreOff(t *testing.T) {
 				history = m.IsRead
 			}
 		}
-		convs, err := repo.GetConversations(ctx, alice)
+		convs, err := repo.GetConversations(ctx, alice, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func TestReadStateIsHiddenFromTheSenderWhenReceiptsAreOff(t *testing.T) {
 		return
 	}
 	readByBob := func() bool {
-		msgs, err := repo.GetChatHistory(ctx, bob, alice, time.Now().Add(time.Hour), 10)
+		msgs, err := repo.GetChatHistory(ctx, bob, 1, alice, time.Now().Add(time.Hour), 10)
 		if err != nil {
 			t.Fatal(err)
 		}

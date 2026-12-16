@@ -61,7 +61,7 @@ func TestTheChatListIgnoresExpiredMessages(t *testing.T) {
 	newest := sendMsg(t, alice, bob, "this one disappears", past.Add(time.Minute))
 
 	last := func() (text string, unread int) {
-		convs, err := repo.GetConversations(ctx, bob)
+		convs, err := repo.GetConversations(ctx, bob, 1)
 		if err != nil {
 			t.Fatal(err)
 		}

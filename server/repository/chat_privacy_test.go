@@ -72,7 +72,7 @@ func TestAPersonsReadReceiptsAreHiddenFromOnlyThatPerson(t *testing.T) {
 	sender, quiet, friend := contactTestUser(t, "rm-sender"), contactTestUser(t, "rm-quiet"), contactTestUser(t, "rm-friend")
 
 	for _, to := range []string{quiet, friend} {
-		if _, err := messages.CreateMessage(ctx, sender, to, "hi", ""); err != nil {
+		if _, err := messages.CreateMessage(ctx, sender, to, "hi", "", 1); err != nil {
 			t.Fatal(err)
 		}
 		if err := messages.MarkAsRead(ctx, to, sender); err != nil {
@@ -86,7 +86,7 @@ func TestAPersonsReadReceiptsAreHiddenFromOnlyThatPerson(t *testing.T) {
 
 	readOf := func(to string) bool {
 		t.Helper()
-		hist, err := messages.GetChatHistory(ctx, sender, to, time.Now().Add(time.Minute), 50)
+		hist, err := messages.GetChatHistory(ctx, sender, 1, to, time.Now().Add(time.Minute), 50)
 		if err != nil || len(hist) == 0 {
 			t.Fatalf("history: %v %d", err, len(hist))
 		}
@@ -100,7 +100,7 @@ func TestAPersonsReadReceiptsAreHiddenFromOnlyThatPerson(t *testing.T) {
 	}
 
 	// The chat list shows the same tick for the last message.
-	convs, err := messages.GetConversations(ctx, sender)
+	convs, err := messages.GetConversations(ctx, sender, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

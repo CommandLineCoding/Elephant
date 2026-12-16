@@ -27,7 +27,7 @@ func NewMessageService() *MessageService {
 
 // SendMessage stores a direct message. isRequest says it is a message request
 // for the receiver, who must not be pinged for it.
-func (s *MessageService) SendMessage(ctx context.Context, senderID, receiverID, content, replyToMessageID string) (msg *models.Message, isRequest bool, err error) {
+func (s *MessageService) SendMessage(ctx context.Context, senderID, receiverID, content, replyToMessageID string, senderDevice int) (msg *models.Message, isRequest bool, err error) {
 	content = strings.TrimSpace(content)
 	if content == "" {
 		return nil, false, errors.New("message content cannot be empty")
@@ -45,7 +45,7 @@ func (s *MessageService) SendMessage(ctx context.Context, senderID, receiverID, 
 		}, false, ErrDroppedForBlock
 	}
 	isRequest = noteDirectMessage(ctx, senderID, receiverID)
-	msg, err = s.repo.CreateMessage(ctx, senderID, receiverID, content, replyToMessageID)
+	msg, err = s.repo.CreateMessage(ctx, senderID, receiverID, content, replyToMessageID, senderDevice)
 	return msg, isRequest, err
 }
 

@@ -58,7 +58,14 @@ func HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	svc := services.NewMessageService()
-	msg, isRequest, err := svc.SendMessage(r.Context(), senderID, req.ReceiverID, req.Content, req.ReplyToMessageID)
+	sid, _ := r.Context().Value(middlewares.SessionIDKey).(string)
+	senderDevice, derr := repository.NewRefreshTokenRepository().SessionDevice(r.Context(), senderID, sid)
+	if derr != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to send the message"})
+		return
+	}
+	msg, isRequest, err := svc.SendMessage(r.Context(), senderID, req.ReceiverID, req.Content, req.ReplyToMessageID, senderDevice)
 	if errors.Is(err, services.ErrDroppedForBlock) {
 		// Answer as if it was sent, so the sender can't tell they're blocked.
 		w.WriteHeader(http.StatusCreated)
@@ -109,7 +116,14 @@ func HandleGetChatHistory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	repo := repository.NewMessageRepository()
-	history, err := repo.GetChatHistory(r.Context(), uid, targetUser, before, limit)
+	sid, _ := r.Context().Value(middlewares.SessionIDKey).(string)
+	device, derr := repository.NewRefreshTokenRepository().SessionDevice(r.Context(), uid, sid)
+	if derr != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to pull chat logs"})
+		return
+	}
+	history, err := repo.GetChatHistory(r.Context(), uid, device, targetUser, before, limit)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to pull chat logs"})
@@ -129,8 +143,16 @@ func HandleGetConversations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sid, _ := r.Context().Value(middlewares.SessionIDKey).(string)
+	device, derr := repository.NewRefreshTokenRepository().SessionDevice(r.Context(), uid, sid)
+	if derr != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to compile inbox conversations"})
+		return
+	}
+
 	repo := repository.NewMessageRepository()
-	list, err := repo.GetConversations(r.Context(), uid)
+	list, err := repo.GetConversations(r.Context(), uid, device)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to compile inbox conversations"})
@@ -247,6 +269,24 @@ func HandleEditMessage(w http.ResponseWriter, r *http.Request) {
 			ErrorCode: "update_required",
 		})
 		return
+	}
+
+	// An edit is one new ciphertext, which can't reach every device of an
+	// account that has several. Until edits carry a copy for each device, they
+	// are refused for such a conversation instead of reaching only one.
+	if msg.GroupID == "" {
+		if many, merr := services.MultiDeviceInvolved(r.Context(), msg.SenderID, msg.ReceiverID); merr != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to update message"})
+			return
+		} else if many {
+			writeJSON(w, http.StatusConflict, models.JSONResponse{
+				Success:   false,
+				Error:     "Editing isn't available in a chat with an account that has several devices yet",
+				ErrorCode: "update_required",
+			})
+			return
+		}
 	}
 
 	if time.Since(msg.CreatedAt) > 15*time.Minute {

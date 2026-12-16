@@ -25,7 +25,7 @@ func TestStoreChatSavesTheMessageAndItsSilentFlag(t *testing.T) {
 			SenderID: alice, ReceiverID: bob, MessageID: id,
 			Content: fmt.Sprintf("hello, silent=%v", silent), Silent: silent,
 		}
-		if err := storeChat(context.Background(), msg); err != nil {
+		if err := storeChat(context.Background(), msg, 1); err != nil {
 			t.Fatalf("storing a message (silent=%v): %v", silent, err)
 		}
 
@@ -45,7 +45,7 @@ func TestStoreChatSavesTheMessageAndItsSilentFlag(t *testing.T) {
 func TestStoreChatWithoutAnIDMakesOne(t *testing.T) {
 	db := pushTestDB(t)
 	alice, bob := newTestUser(t), newTestUser(t)
-	if err := storeChat(context.Background(), models.WSMessage{SenderID: alice, ReceiverID: bob, Content: "no id"}); err != nil {
+	if err := storeChat(context.Background(), models.WSMessage{SenderID: alice, ReceiverID: bob, Content: "no id"}, 1); err != nil {
 		t.Fatal(err)
 	}
 	var n int

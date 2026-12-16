@@ -2069,6 +2069,8 @@ Returns messages between you and another user, newest first.
 | `before` | No | now + 1 minute | RFC3339 timestamp. Returns messages created strictly before it. To page backwards, pass the `created_at` of the oldest message you have |
 | `limit` | No | `50` | Values outside 1–100 fall back to 50 |
 
+**Each device reads its own copy.** With several [devices](#14-devices-on-your-account), the server answers for the device that is asking (the device its session belongs to). A message sent with [copies](#1-send-chat-message) comes back with `content` set to **that device's copy**. A device sees only messages it can read: ones sent with a copy for it, ones it sent itself, and (for the receiver's lowest device) the message's own content. So **a device linked later doesn't see older messages**. For an account with one device nothing changes. The conversation list (`GET /api/messages/conversations`) works the same way: the last message and the unread count are the ones this device can read. Deleting a message for everyone deletes its copies too.
+
 #### `200 OK`
 
 ```json
@@ -2209,6 +2211,8 @@ Only when the server requires end-to-end encrypted groups (`GROUP_E2EE_REQUIRED`
 ```json
 { "success": false, "error": "Update Elephant to keep chatting in groups", "error_code": "update_required" }
 ```
+
+Also for a **direct** message when you or the other person have more than one [device](#14-devices-on-your-account): an edit is one new ciphertext, which would reach only one of them. Edits for such a chat are not available yet (`"error_code": "update_required"`), and the message is left unchanged.
 
 ### 5. Mark Direct Messages Read
 

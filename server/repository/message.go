@@ -17,14 +17,15 @@ func NewMessageRepository() *MessageRepository {
 	return &MessageRepository{}
 }
 
-func (r *MessageRepository) CreateMessage(ctx context.Context, senderID, receiverID, content, replyToID string) (*models.Message, error) {
+// CreateMessage stores a direct message sent from one of the sender's devices.
+func (r *MessageRepository) CreateMessage(ctx context.Context, senderID, receiverID, content, replyToID string, senderDevice int) (*models.Message, error) {
 	query := `
-		INSERT INTO messages (sender_id, receiver_id, content, reply_to_message_id)
-		VALUES ($1, $2, $3, NULLIF($4, '')::uuid)
+		INSERT INTO messages (sender_id, receiver_id, content, reply_to_message_id, sender_device)
+		VALUES ($1, $2, $3, NULLIF($4, '')::uuid, $5)
 		RETURNING id, sender_id, receiver_id, content, reply_to_message_id, created_at;
 	`
 	var msg models.Message
-	err := config.DB.QueryRow(ctx, query, senderID, receiverID, content, replyToID).Scan(
+	err := config.DB.QueryRow(ctx, query, senderID, receiverID, content, replyToID, senderDevice).Scan(
 		&msg.ID,
 		&msg.SenderID,
 		&msg.ReceiverID,
@@ -38,10 +39,27 @@ func (r *MessageRepository) CreateMessage(ctx context.Context, senderID, receive
 	return &msg, nil
 }
 
-func (r *MessageRepository) GetChatHistory(ctx context.Context, userA, userB string, before time.Time, limit int) ([]models.Message, error) {
+// visibleToDevice is the SQL condition for a direct message m being one device
+// of user $user can read: it has a copy for that device, or it is the copy kept
+// as the message's own content (made for the receiver's device content_device),
+// or the device sent it. So a device linked later doesn't see older messages.
+func visibleToDevice(m, user, device string) string {
+	return `(EXISTS (SELECT 1 FROM message_copies c WHERE c.message_id = ` + m + `.id AND c.target_user = ` + user + ` AND c.target_device = ` + device + `)
+		OR (` + m + `.receiver_id = ` + user + ` AND ` + m + `.content_device = ` + device + `)
+		OR (` + m + `.sender_id = ` + user + ` AND ` + m + `.sender_device = ` + device + `))`
+}
+
+// contentForDevice is the SQL for the content a device reads: its own copy if
+// there is one, else the message's content.
+func contentForDevice(m, user, device string) string {
+	return `COALESCE((SELECT c.content FROM message_copies c WHERE c.message_id = ` + m + `.id AND c.target_user = ` + user + ` AND c.target_device = ` + device + `), ` + m + `.content)`
+}
+
+// GetChatHistory returns the conversation as one device of userA reads it.
+func (r *MessageRepository) GetChatHistory(ctx context.Context, userA string, device int, userB string, before time.Time, limit int) ([]models.Message, error) {
 	query := `
 		SELECT 
-			m.id, m.sender_id, m.receiver_id, m.content, m.created_at,
+			m.id, m.sender_id, m.receiver_id, ` + contentForDevice("m", "$1::uuid", "$5") + `, m.created_at,
 			(m.is_read AND (m.sender_id <> $1::uuid OR COALESCE((SELECT cp.read_receipts FROM chat_privacy cp WHERE cp.owner_id = m.receiver_id AND cp.peer_id = m.sender_id), (SELECT us.read_receipts FROM user_settings us WHERE us.user_id = m.receiver_id), TRUE))) AS is_read,
 			m.edited_at, m.reply_to_message_id,
 			q.sender_id AS quoted_sender_id, q.content AS quoted_content, m.deleted_at, m.delivered_at, m.expires_at
@@ -49,6 +67,7 @@ func (r *MessageRepository) GetChatHistory(ctx context.Context, userA, userB str
 		LEFT JOIN messages q ON m.reply_to_message_id = q.id
 		WHERE ((m.sender_id = $1 AND m.receiver_id = $2) OR (m.sender_id = $2 AND m.receiver_id = $1))
 		  AND m.group_id IS NULL AND m.created_at < $3
+		  AND ` + visibleToDevice("m", "$1::uuid", "$5") + `
 		  AND (m.expires_at IS NULL OR m.expires_at > NOW())
 		  AND NOT EXISTS (SELECT 1 FROM message_hides h WHERE h.message_id = m.id AND h.user_id = $1::uuid)
 		  AND m.created_at > COALESCE(
@@ -57,7 +76,7 @@ func (r *MessageRepository) GetChatHistory(ctx context.Context, userA, userB str
 		ORDER BY m.created_at DESC
 		LIMIT $4;
 	`
-	rows, err := config.DB.Query(ctx, query, userA, userB, before, limit)
+	rows, err := config.DB.Query(ctx, query, userA, userB, before, limit, device)
 	if err != nil {
 		return nil, err
 	}
@@ -96,13 +115,14 @@ func (r *MessageRepository) GetMessagePreview(ctx context.Context, messageID str
 	return &q, nil
 }
 
-func (r *MessageRepository) GetConversations(ctx context.Context, userID string) ([]models.Conversation, error) {
+// GetConversations lists the user's chats as one of their devices reads them.
+func (r *MessageRepository) GetConversations(ctx context.Context, userID string, device int) ([]models.Conversation, error) {
 	query := `
 		WITH raw_conversations AS (
 			(SELECT DISTINCT ON (CASE WHEN sender_id = $1::uuid THEN receiver_id ELSE sender_id END)
 				CASE WHEN sender_id = $1::uuid THEN receiver_id ELSE sender_id END AS chat_user_id,
 				'direct' AS type,
-				content,
+				` + contentForDevice("messages", "$1::uuid", "$2") + ` AS content,
 				sender_id,
 				created_at,
 				-- Messages the reader has set not to confirm read don't show as read to the sender.
@@ -112,6 +132,7 @@ func (r *MessageRepository) GetConversations(ctx context.Context, userID string)
 			FROM messages
 			WHERE (sender_id = $1::uuid OR receiver_id = $1::uuid) AND group_id IS NULL
 			  AND NOT silent
+			  AND ` + visibleToDevice("messages", "$1::uuid", "$2") + `
 			  AND (expires_at IS NULL OR expires_at > NOW())
 			  AND NOT EXISTS (SELECT 1 FROM message_hides h WHERE h.message_id = messages.id AND h.user_id = $1::uuid)
 			  AND created_at > COALESCE(
@@ -149,6 +170,7 @@ func (r *MessageRepository) GetConversations(ctx context.Context, userID string)
 			FROM messages
 			WHERE receiver_id = $1::uuid AND is_read = FALSE AND group_id IS NULL
 			  AND NOT silent AND deleted_at IS NULL
+			  AND ` + visibleToDevice("messages", "$1::uuid", "$2") + `
 			  AND (expires_at IS NULL OR expires_at > NOW())
 			  AND NOT EXISTS (SELECT 1 FROM message_hides h WHERE h.message_id = messages.id AND h.user_id = $1::uuid)
 			  AND created_at > COALESCE(
@@ -204,7 +226,7 @@ func (r *MessageRepository) GetConversations(ctx context.Context, userID string)
 		ORDER BY last_message_time DESC;
 	`
 
-	rows, err := config.DB.Query(ctx, query, userID)
+	rows, err := config.DB.Query(ctx, query, userID, device)
 	if err != nil {
 		return nil, err
 	}
@@ -335,6 +357,10 @@ func (r *MessageRepository) DeleteForEveryone(ctx context.Context, userID, messa
 		&msg.CreatedAt, &msg.DeletedAt, &msg.ReplyToMessageID,
 	)
 	if err == nil {
+		// The other devices' copies go too, or the ciphertext would stay.
+		if _, derr := config.DB.Exec(ctx, `DELETE FROM message_copies WHERE message_id = $1::uuid`, messageID); derr != nil {
+			return nil, derr
+		}
 		return &msg, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {

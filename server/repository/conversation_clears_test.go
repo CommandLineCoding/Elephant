@@ -22,7 +22,7 @@ func sendAt(t *testing.T, from, to, content string, at time.Time) {
 
 func historyOf(t *testing.T, reader, peer string) []string {
 	t.Helper()
-	msgs, err := NewMessageRepository().GetChatHistory(context.Background(), reader, peer, time.Now().Add(time.Hour), 100)
+	msgs, err := NewMessageRepository().GetChatHistory(context.Background(), reader, 1, peer, time.Now().Add(time.Hour), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func conversationWith(t *testing.T, reader, id string) *struct {
 	Unread int
 } {
 	t.Helper()
-	list, err := NewMessageRepository().GetConversations(context.Background(), reader)
+	list, err := NewMessageRepository().GetConversations(context.Background(), reader, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

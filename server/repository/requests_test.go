@@ -32,7 +32,7 @@ func TestAFirstMessageFromAStrangerIsARequest(t *testing.T) {
 
 	// More messages before it is accepted stay part of it, even once the
 	// first has been stored.
-	if _, err := NewMessageRepository().CreateMessage(ctx, alice, bob, "hi", ""); err != nil {
+	if _, err := NewMessageRepository().CreateMessage(ctx, alice, bob, "hi", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	if isReq, err := reqs.Open(ctx, bob, alice); err != nil || !isReq {
@@ -47,7 +47,7 @@ func TestNoRequestWhenTheyHaveChattedOrShareAGroup(t *testing.T) {
 		contactTestUser(t, "carol"), contactTestUser(t, "dave"), contactTestUser(t, "erin")
 
 	// bob once wrote to alice: that is an existing conversation, either way round.
-	if _, err := messages.CreateMessage(ctx, bob, alice, "old", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, bob, alice, "old", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range [][2]string{{alice, bob}, {bob, alice}} {
@@ -95,7 +95,7 @@ func TestAcceptingEndsTheRequestAndOnlyThatOne(t *testing.T) {
 		t.Error("the sender accepted their own request")
 	}
 	// Once accepted and the message is stored, later ones are ordinary.
-	if _, err := NewMessageRepository().CreateMessage(ctx, alice, carol, "hi", ""); err != nil {
+	if _, err := NewMessageRepository().CreateMessage(ctx, alice, carol, "hi", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	if isReq, err := reqs.Open(ctx, carol, alice); err != nil || isReq {
@@ -112,15 +112,15 @@ func TestTheConversationListFlagsRequests(t *testing.T) {
 	if _, err := reqs.Open(ctx, bob, alice); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := messages.CreateMessage(ctx, carol, bob, "hi", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, carol, bob, "hi", "", 1); err != nil {
 		t.Fatal(err)
 	}
 
 	flags := func(user string) map[string]bool {
-		list, err := messages.GetConversations(ctx, user)
+		list, err := messages.GetConversations(ctx, user, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -155,7 +155,7 @@ func TestAPendingRequestIsNotAContactButAcceptedOnesAre(t *testing.T) {
 	if _, err := reqs.Open(ctx, bob, alice); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	// Neither can see the other's status while it is pending.
@@ -185,7 +185,7 @@ func TestAcceptedRequestBecomesAContact(t *testing.T) {
 	reqs, messages := NewRequestRepository(), NewMessageRepository()
 	alice, bob := contactTestUser(t, "alice"), contactTestUser(t, "bob")
 	_, _ = reqs.Open(ctx, bob, alice)
-	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, alice, bob, "hey", "", 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := reqs.Accept(ctx, bob, alice); err != nil {
@@ -204,7 +204,7 @@ func TestARequestIsNotAcknowledgedAsDelivered(t *testing.T) {
 	reqs, messages := NewRequestRepository(), NewMessageRepository()
 	alice, bob := contactTestUser(t, "alice"), contactTestUser(t, "bob")
 	_, _ = reqs.Open(ctx, bob, alice)
-	m, err := messages.CreateMessage(ctx, alice, bob, "hey", "")
+	m, err := messages.CreateMessage(ctx, alice, bob, "hey", "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

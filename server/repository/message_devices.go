@@ -33,7 +33,7 @@ func (r *E2EERepository) DeviceNumbers(ctx context.Context, uid string) ([]int, 
 // recipient devices and the sender's own other devices) go in message_copies,
 // all in one step. Sending the same message ID again changes nothing, so a
 // retry after "devices changed" is safe.
-func StoreChatCopies(ctx context.Context, msg models.WSMessage, contentDevice int, others []models.MessageCopy) error {
+func StoreChatCopies(ctx context.Context, msg models.WSMessage, senderDevice, contentDevice int, others []models.MessageCopy) error {
 	if msg.MessageID == "" {
 		return errors.New("a message with copies needs its ID")
 	}
@@ -44,10 +44,10 @@ func StoreChatCopies(ctx context.Context, msg models.WSMessage, contentDevice in
 	defer tx.Rollback(ctx)
 
 	tag, err := tx.Exec(ctx, `
-		INSERT INTO messages (sender_id, receiver_id, content, content_device, id, reply_to_message_id, silent, expires_at)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, NULLIF($6, '')::uuid, $7, $8::timestamptz)
+		INSERT INTO messages (sender_id, receiver_id, content, content_device, id, reply_to_message_id, silent, expires_at, sender_device)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, NULLIF($6, '')::uuid, $7, $8::timestamptz, $9)
 		ON CONFLICT (id) DO NOTHING`,
-		msg.SenderID, msg.ReceiverID, msg.Content, contentDevice, msg.MessageID, msg.ReplyToMessageID, msg.Silent, msg.ExpiresAt)
+		msg.SenderID, msg.ReceiverID, msg.Content, contentDevice, msg.MessageID, msg.ReplyToMessageID, msg.Silent, msg.ExpiresAt, senderDevice)
 	if err != nil {
 		return err
 	}
