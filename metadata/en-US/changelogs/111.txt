@@ -1,0 +1,5 @@
+- New: use one account on up to five phones. Link a new phone by scanning its QR code from one that is signed in
+- Every phone gets every message, calls ring every phone, and group chats follow
+- A safety number for each device, and a notice in the chat when a contact adds one
+- Remove a phone from Linked devices at any time
+- Encrypted groups, once the server turns them on
