@@ -359,3 +359,169 @@ func TestTheRestSendRouteRefusesAMultiDeviceAccountButStillServesOthers(t *testi
 		t.Errorf("a message between single-device accounts: %d, want 201", code)
 	}
 }
+
+func historyContents(t *testing.T, token, peer string) map[string]string {
+	t.Helper()
+	code, resp := callSessions(t, "GET", "/api/messages?with="+peer, token)
+	if code != http.StatusOK {
+		t.Fatalf("history: %d %+v", code, resp)
+	}
+	raw, _ := json.Marshal(resp.Data)
+	var msgs []struct {
+		ID      string `json:"id"`
+		Content string `json:"content"`
+	}
+	if err := json.Unmarshal(raw, &msgs); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, m := range msgs {
+		out[m.ID] = m.Content
+	}
+	return out
+}
+
+func TestEachDevicesHistoryAndInboxShowItsOwnCopyAfterAFanOutSend(t *testing.T) {
+	w := fanOutSetup(t)
+	id := services.NewSessionID()
+	w.a1.send(t, w.chat(id, w.allCopies(id)...))
+	w.b2.next(t, "chat")
+	if _, _, found := storedContent(t, id); !found {
+		t.Fatal("the message was not stored")
+	}
+	var senderDevice int
+	_ = config.DB.QueryRow(context.Background(), `SELECT sender_device FROM messages WHERE id = $1::uuid`, id).Scan(&senderDevice)
+	if senderDevice != 1 {
+		t.Errorf("the sending device was recorded as %d, want 1", senderDevice)
+	}
+
+	for name, tc := range map[string]struct {
+		token, peer, want string
+	}{
+		"bob's first device":     {w.bob.phone.AccessToken, w.alice.uid, "for-bob-1-" + id},
+		"bob's second device":    {w.bob.tablet.AccessToken, w.alice.uid, "for-bob-2-" + id},
+		"alice's sending device": {w.alice.phone.AccessToken, w.bob.uid, "for-bob-1-" + id},
+		"alice's other device":   {w.alice.tablet.AccessToken, w.bob.uid, "for-alice-2-" + id},
+	} {
+		if got := historyContents(t, tc.token, tc.peer)[id]; got != tc.want {
+			t.Errorf("%s reads %q, want %q", name, got, tc.want)
+		}
+	}
+
+	// The inbox shows each device the message it can read.
+	for name, tc := range map[string]struct{ token, want string }{
+		"bob's second device":  {w.bob.tablet.AccessToken, "for-bob-2-" + id},
+		"alice's other device": {w.alice.tablet.AccessToken, "for-alice-2-" + id},
+	} {
+		code, resp := callSessions(t, "GET", "/api/messages/conversations", tc.token)
+		raw, _ := json.Marshal(resp.Data)
+		var list []struct {
+			LastMessage string `json:"last_message"`
+		}
+		_ = json.Unmarshal(raw, &list)
+		if code != http.StatusOK || len(list) != 1 || list[0].LastMessage != tc.want {
+			t.Errorf("%s's inbox: %d %s", name, code, raw)
+		}
+	}
+}
+
+func TestAMessageSentFromASecondDeviceIsRecordedAndReadBackByIt(t *testing.T) {
+	w := fanOutSetup(t)
+	id := services.NewSessionID()
+	// Alice's tablet (device 2) writes to Bob: copies for Bob's two devices and
+	// for Alice's *other* device, the phone (device 1).
+	w.a2.send(t, w.chat(id, cp(w.bob.uid, 1, "to-bob-1"), cp(w.bob.uid, 2, "to-bob-2"), cp(w.alice.uid, 1, "to-alice-1")))
+
+	if w.b1.next(t, "chat")["content"] != "to-bob-1" || w.b2.next(t, "chat")["content"] != "to-bob-2" {
+		t.Error("bob's devices didn't get their copies")
+	}
+	sync := w.a1.next(t, "chat")
+	if sync["sync"] != true || sync["content"] != "to-alice-1" {
+		t.Errorf("alice's phone got %v", sync)
+	}
+	if m, ok := w.a2.none("chat"); ok {
+		t.Errorf("the sending tablet was sent its own message: %v", m)
+	}
+	if _, _, found := storedContent(t, id); !found {
+		t.Fatal("not stored")
+	}
+	var senderDevice int
+	_ = config.DB.QueryRow(context.Background(), `SELECT sender_device FROM messages WHERE id = $1::uuid`, id).Scan(&senderDevice)
+	if senderDevice != 2 {
+		t.Errorf("the sending device was recorded as %d, want 2", senderDevice)
+	}
+	// The tablet sees what it sent; the phone sees its sync copy.
+	if _, ok := historyContents(t, w.alice.tablet.AccessToken, w.bob.uid)[id]; !ok {
+		t.Error("the sending tablet can't see its own message")
+	}
+	if got := historyContents(t, w.alice.phone.AccessToken, w.bob.uid)[id]; got != "to-alice-1" {
+		t.Errorf("the phone reads %q", got)
+	}
+}
+
+func TestAnAccountWhoseOnlyDeviceIsNotNumberOneCanStillSendAndReadItsMessages(t *testing.T) {
+	multiDevice(t, true)
+	srv := httptest.NewServer(newTestRouter())
+	defer srv.Close()
+	a := twoDevices(t)
+	// The first device is removed from the tablet, which stays as the only one.
+	if code, _ := callSessions(t, "DELETE", "/api/users/me/devices/1", a.tablet.AccessToken); code != http.StatusOK {
+		t.Fatalf("removing device 1: %d", code)
+	}
+	bob, bobTok := firstDevice(t)
+	tablet, b := dialDevice(t, srv, a.tablet.AccessToken), dialDevice(t, srv, bobTok)
+	time.Sleep(150 * time.Millisecond)
+
+	// No copies: both accounts have a single device, so the plain way works.
+	id := services.NewSessionID()
+	tablet.send(t, map[string]interface{}{"type": "chat", "receiver_id": bob, "message_id": id, "content": "plain"})
+	if b.next(t, "chat")["content"] != "plain" {
+		t.Fatal("the message didn't arrive")
+	}
+	if _, _, found := storedContent(t, id); !found {
+		t.Fatal("not stored")
+	}
+	var senderDevice int
+	_ = config.DB.QueryRow(context.Background(), `SELECT sender_device FROM messages WHERE id = $1::uuid`, id).Scan(&senderDevice)
+	if senderDevice != 2 {
+		t.Errorf("the sending device was recorded as %d, want 2", senderDevice)
+	}
+	if got := historyContents(t, a.tablet.AccessToken, bob)[id]; got != "plain" {
+		t.Errorf("the device that sent it reads %q", got)
+	}
+}
+
+func TestAnEditIsRefusedWhileEitherAccountHasSeveralDevices(t *testing.T) {
+	multiDevice(t, true)
+	a := twoDevices(t)
+	_, plainTok := firstDevice(t)
+	plain, _, _ := services.ParseToken(plainTok)
+
+	// A message between a multi-device account and a single-device one.
+	var id string
+	if err := config.DB.QueryRow(context.Background(),
+		`INSERT INTO messages (sender_id, receiver_id, content) VALUES ($1::uuid, $2::uuid, 'orig') RETURNING id::text`, a.uid, plain).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	code, resp := callJSON(t, "PUT", "/api/messages/"+id, a.phone.AccessToken, map[string]string{"content": "edited"})
+	if code != http.StatusConflict || resp.ErrorCode != "update_required" {
+		t.Errorf("editing with several devices: %d %+v", code, resp)
+	}
+	var content string
+	_ = config.DB.QueryRow(context.Background(), `SELECT content FROM messages WHERE id = $1::uuid`, id).Scan(&content)
+	if content != "orig" {
+		t.Errorf("the refused edit changed the message to %q", content)
+	}
+
+	// Two single-device accounts can still edit.
+	var plainID string
+	other, _ := firstDevice(t)
+	senderTok := startSession(t, other, "p").AccessToken
+	if err := config.DB.QueryRow(context.Background(),
+		`INSERT INTO messages (sender_id, receiver_id, content) VALUES ($1::uuid, $2::uuid, 'orig') RETURNING id::text`, other, plain).Scan(&plainID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := callJSON(t, "PUT", "/api/messages/"+plainID, senderTok, map[string]string{"content": "edited"}); code != http.StatusOK {
+		t.Errorf("a normal edit: %d", code)
+	}
+}

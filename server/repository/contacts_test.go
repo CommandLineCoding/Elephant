@@ -62,10 +62,10 @@ func TestContactsAreDirectMessagePartnersAndGroupMates(t *testing.T) {
 	dave, erin, frank := contactTestUser(t, "dave"), contactTestUser(t, "erin"), contactTestUser(t, "frank")
 
 	// alice -> bob, and carol -> alice: contacts in either direction.
-	if _, err := messages.CreateMessage(ctx, alice, bob, "hi", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, alice, bob, "hi", "", 1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := messages.CreateMessage(ctx, carol, alice, "hello", ""); err != nil {
+	if _, err := messages.CreateMessage(ctx, carol, alice, "hello", "", 1); err != nil {
 		t.Fatal(err)
 	}
 

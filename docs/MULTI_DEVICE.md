@@ -56,6 +56,10 @@ The app asks the server for the recipient's **device list** with a prekey bundle
 
 **Older apps.** A message with no copies still works between two accounts that each have one device. If either has several, it is refused with `update_required`, so a message never reaches only one of the devices.
 
+**Reading it back.** History and the conversation list are answered for the device that asks (the device its session belongs to). A device reads its own copy if there is one, otherwise the message's `content` if that is the copy made for it, and a message it sent itself (`messages.sender_device`). Anything else isn't shown, which is what makes **a device linked later see nothing from before the link**. Unread counts and the last message in the inbox follow the same rule. Deleting a message for everyone deletes its copies too.
+
+**Edits.** An edit is one new ciphertext, so for now it is refused (`update_required`) in a chat where either account has several devices. Edits with a copy for each device come next.
+
 A frame with copies may be up to 64 KB (5 devices for the receiver and 4 of your own, about 4 KB each); any other chat frame stays at 4 KB.
 
 ## Telling people

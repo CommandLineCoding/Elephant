@@ -81,7 +81,7 @@ func editMessageAs(userID, messageID, content string) *httptest.ResponseRecorder
 
 func TestEditingAMessageTellsTheOtherPerson(t *testing.T) {
 	alice, bob := editTestUser(t, "alice"), editTestUser(t, "bob")
-	msg, err := repository.NewMessageRepository().CreateMessage(context.Background(), alice, bob, "original", "")
+	msg, err := repository.NewMessageRepository().CreateMessage(context.Background(), alice, bob, "original", "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestEditingAMessageTellsTheOtherPerson(t *testing.T) {
 
 func TestARejectedEditTellsNobody(t *testing.T) {
 	alice, bob, eve := editTestUser(t, "alice"), editTestUser(t, "bob"), editTestUser(t, "eve")
-	msg, err := repository.NewMessageRepository().CreateMessage(context.Background(), alice, bob, "original", "")
+	msg, err := repository.NewMessageRepository().CreateMessage(context.Background(), alice, bob, "original", "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}

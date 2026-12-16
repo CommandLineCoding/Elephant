@@ -42,7 +42,7 @@ func isPending(t *testing.T, recipient, sender string) bool {
 func TestAcceptingARequest(t *testing.T) {
 	alice, bob := deleteTestUser(t, "alice"), deleteTestUser(t, "bob")
 	svc := services.NewMessageService()
-	_, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", "")
+	_, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", "", 1)
 	if err != nil || !isReq {
 		t.Fatalf("SendMessage = %v, %v; want a request", isReq, err)
 	}
@@ -74,18 +74,18 @@ func TestAcceptingARequest(t *testing.T) {
 func TestAnsweringARequestAcceptsIt(t *testing.T) {
 	alice, bob := deleteTestUser(t, "alice"), deleteTestUser(t, "bob")
 	svc := services.NewMessageService()
-	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", ""); err != nil || !isReq {
+	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", "", 1); err != nil || !isReq {
 		t.Fatalf("first message = %v, %v", isReq, err)
 	}
 	// bob replies without pressing Accept.
-	if _, isReq, err := svc.SendMessage(context.Background(), bob, alice, "hi!", ""); err != nil || isReq {
+	if _, isReq, err := svc.SendMessage(context.Background(), bob, alice, "hi!", "", 1); err != nil || isReq {
 		t.Fatalf("the reply = %v, %v; want an ordinary message", isReq, err)
 	}
 	if isPending(t, bob, alice) {
 		t.Error("replying didn't accept the request")
 	}
 	// And alice's next message is an ordinary one.
-	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "great", ""); err != nil || isReq {
+	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "great", "", 1); err != nil || isReq {
 		t.Errorf("a later message = %v, %v; want ordinary", isReq, err)
 	}
 }
@@ -93,7 +93,7 @@ func TestAnsweringARequestAcceptsIt(t *testing.T) {
 func TestReadingARequestDoesNotMarkItRead(t *testing.T) {
 	alice, bob := deleteTestUser(t, "alice"), deleteTestUser(t, "bob")
 	svc := services.NewMessageService()
-	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", ""); err != nil || !isReq {
+	if _, isReq, err := svc.SendMessage(context.Background(), alice, bob, "hello", "", 1); err != nil || !isReq {
 		t.Fatalf("first message = %v, %v", isReq, err)
 	}
 

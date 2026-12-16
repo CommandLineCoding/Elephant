@@ -16,7 +16,7 @@ import (
 // befriend makes a and b contacts, as chatting does.
 func befriend(t *testing.T, a, b string) {
 	t.Helper()
-	if _, err := repository.NewMessageRepository().CreateMessage(context.Background(), a, b, "hi", ""); err != nil {
+	if _, err := repository.NewMessageRepository().CreateMessage(context.Background(), a, b, "hi", "", 1); err != nil {
 		t.Fatal(err)
 	}
 }

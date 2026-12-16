@@ -511,9 +511,9 @@ func expiryFor(seconds int, sent time.Time) *time.Time {
 
 // storeChat saves a chat event as a message. A client-chosen message ID is
 // kept, which makes a re-sent message idempotent with the sender's own copy.
-func storeChat(ctx context.Context, msg models.WSMessage) error {
+func storeChat(ctx context.Context, msg models.WSMessage, senderDevice int) error {
 	_, err := config.DB.Exec(ctx, `
-		INSERT INTO messages (sender_id, receiver_id, group_id, content, id, reply_to_message_id, silent, expires_at)
+		INSERT INTO messages (sender_id, receiver_id, group_id, content, id, reply_to_message_id, silent, expires_at, sender_device)
 		VALUES (
 			$1::uuid,
 			NULLIF($2, '')::uuid,
@@ -522,9 +522,10 @@ func storeChat(ctx context.Context, msg models.WSMessage) error {
 			COALESCE(NULLIF($5, '')::uuid, gen_random_uuid()),
 			NULLIF($6, '')::uuid,
 			$7,
-			$8::timestamptz
+			$8::timestamptz,
+			$9
 		)`,
-		msg.SenderID, msg.ReceiverID, msg.GroupID, msg.Content, msg.MessageID, msg.ReplyToMessageID, msg.Silent, msg.ExpiresAt)
+		msg.SenderID, msg.ReceiverID, msg.GroupID, msg.Content, msg.MessageID, msg.ReplyToMessageID, msg.Silent, msg.ExpiresAt, senderDevice)
 	return err
 }
 
@@ -690,18 +691,18 @@ func (c *WSClient) ReadPump() {
 				continue
 			}
 
-			go func(msg models.WSMessage, plan *copyPlan) {
+			go func(msg models.WSMessage, plan *copyPlan, senderDevice int) {
 				var err error
 				if plan != nil {
 					msg.Content = plan.Content
-					err = repository.StoreChatCopies(context.Background(), msg, plan.ContentDevice, plan.Others())
+					err = repository.StoreChatCopies(context.Background(), msg, senderDevice, plan.ContentDevice, plan.Others())
 				} else {
-					err = storeChat(context.Background(), msg)
+					err = storeChat(context.Background(), msg, senderDevice)
 				}
 				if err != nil {
 					log.Printf("Async group/direct write failure: %v", err)
 				}
-			}(incoming, plan)
+			}(incoming, plan, c.Device)
 
 			// encode is the frame a recipient gets, for the content it is to read.
 			var quoted *models.QuotedMessage

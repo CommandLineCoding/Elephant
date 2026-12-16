@@ -26,7 +26,7 @@ func sendMsg(t *testing.T, from, to, content string, at time.Time) string {
 
 func historyMessages(t *testing.T, reader, peer string) []models.Message {
 	t.Helper()
-	msgs, err := NewMessageRepository().GetChatHistory(context.Background(), reader, peer, time.Now().Add(time.Hour), 100)
+	msgs, err := NewMessageRepository().GetChatHistory(context.Background(), reader, 1, peer, time.Now().Add(time.Hour), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestADeletedMessageShowsInTheInboxAsDeletedAndIsNotUnread(t *testing.T) {
 	if _, err := repo.DeleteForEveryone(ctx, alice, oops); err != nil {
 		t.Fatal(err)
 	}
-	list, err := repo.GetConversations(ctx, bob)
+	list, err := repo.GetConversations(ctx, bob, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
