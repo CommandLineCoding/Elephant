@@ -36,6 +36,11 @@ const (
 	reasonTimeout      = "timeout"
 	reasonUnavailable  = "unavailable"
 	reasonDisconnected = "disconnected"
+
+	// Said to the callee's other devices when one of them took the call, or
+	// turned it down: they stop ringing, and it is not a missed call.
+	reasonAnsweredElsewhere = "answered_elsewhere"
+	reasonDeclinedElsewhere = "declined_elsewhere"
 )
 
 type call struct {
@@ -43,16 +48,33 @@ type call struct {
 	caller string
 	callee string
 
+	// callerDevice is the caller's device that placed the call. Everything
+	// the callee's device sends about the call goes to that device only: the
+	// caller's other devices know nothing of it.
+	callerDevice int
+
+	// calleeDevice is the callee's device that answered, 0 until then. After
+	// it, the call is between the two devices, and the callee's other devices
+	// are out of it.
+	calleeDevice int
+
 	answered bool
 	// silent calls ring only for the caller: the callee has blocked them and
 	// is never told. They end with a timeout like an unanswered call.
 	silent bool
 
-	// delivered is false while the callee isn't connected: the app was closed
-	// and has been woken with a push. The offer and the caller's candidates
-	// wait here until the callee connects.
-	delivered bool
-	offer     string
+	// offers holds the offer sealed for each of the callee's devices that it
+	// hasn't been sent to yet, because the device isn't connected: its app was
+	// closed and has been woken with a push. A device's offer waits here until
+	// it connects. ringing holds the devices it has been sent to.
+	offers  map[int]string
+	ringing map[int]bool
+
+	// legacy is a call whose offer came as one sealed `content`, from an app
+	// that doesn't know about several devices: it rings the callee's first
+	// device, and the caller sends candidates before any answer, which wait in
+	// queuedICE until the offer is delivered.
+	legacy    bool
 	queuedICE []string
 
 	ringTimer *time.Timer
@@ -79,14 +101,6 @@ func pushHooks() (func(context.Context, string) bool, func(string)) {
 	pushHooksLock.RLock()
 	defer pushHooksLock.RUnlock()
 	return hasPushEndpoint, notifyCall
-}
-
-// other returns the person on the other end of the call from userID.
-func (cl *call) other(userID string) string {
-	if strings.EqualFold(userID, cl.caller) {
-		return cl.callee
-	}
-	return cl.caller
 }
 
 func (cl *call) has(userID string) bool {
@@ -165,17 +179,49 @@ func (t *callTable) end(cl *call) bool {
 	return true
 }
 
-// answer marks the call as answered by the callee. It reports false if the
-// call is already answered, or if userID isn't the callee.
-func (t *callTable) answer(cl *call, userID string) bool {
+// answer marks the call as answered by one of the callee's devices, which has
+// to be one it rang. It reports false if the call is already answered (the
+// first device to answer wins), or if userID isn't the callee. The callee's
+// other devices that were ringing are told to stop.
+func (t *callTable) answer(cl *call, userID string, device int) bool {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	if cl.answered || cl.silent || !strings.EqualFold(userID, cl.callee) || t.byID[cl.id] != cl {
+	if cl.answered || cl.silent || !strings.EqualFold(userID, cl.callee) || t.byID[cl.id] != cl || !cl.ringing[device] {
+		t.mu.Unlock()
 		return false
 	}
 	cl.answered = true
+	cl.calleeDevice = device
 	cl.ringTimer.Stop()
+	others := cl.ringingExcept(device)
+	cl.offers = nil
+	t.mu.Unlock()
+
+	for _, d := range others {
+		sendCallEventToDevice(cl.callee, d, "call_hangup", cl.id, "", 0, "", reasonAnsweredElsewhere)
+	}
 	return true
+}
+
+// ringingExcept lists the callee's devices that were sent the offer, except
+// one. The caller holds the table's lock.
+func (cl *call) ringingExcept(device int) []int {
+	var out []int
+	for d := range cl.ringing {
+		if d != device {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// toCaller sends the caller's device a call message from the callee's.
+func (cl *call) toCaller(msgType, content, reason string) bool {
+	return sendCallEventToDevice(cl.caller, cl.callerDevice, msgType, cl.id, cl.callee, cl.calleeDevice, content, reason)
+}
+
+// toCallee sends the callee's answering device a call message from the caller.
+func (cl *call) toCallee(msgType, content, reason string) bool {
+	return sendCallEventToDevice(cl.callee, cl.calleeDevice, msgType, cl.id, cl.caller, cl.callerDevice, content, reason)
 }
 
 func (t *callTable) ringTimedOut(cl *call) {
@@ -185,7 +231,7 @@ func (t *callTable) ringTimedOut(cl *call) {
 	if answered || !t.end(cl) {
 		return
 	}
-	sendCallEvent(cl.caller, "call_hangup", cl.id, "", "", reasonTimeout)
+	sendCallEventToDevice(cl.caller, cl.callerDevice, "call_hangup", cl.id, "", 0, "", reasonTimeout)
 	t.tellCallee(cl, reasonTimeout)
 }
 
@@ -197,7 +243,7 @@ func (t *callTable) tellCallee(cl *call, reason string) {
 		return
 	}
 	t.mu.Lock()
-	delivered := cl.delivered
+	delivered := len(cl.ringing) > 0
 	t.mu.Unlock()
 	if delivered {
 		sendCallEvent(cl.callee, "call_hangup", cl.id, "", "", reason)
@@ -221,7 +267,9 @@ func DeclineCall(userID, callID string) bool {
 	if cl == nil || cl.answered || cl.silent || !strings.EqualFold(userID, cl.callee) || !calls.end(cl) {
 		return false
 	}
-	sendCallEvent(cl.caller, "call_hangup", cl.id, userID, "", reasonDeclined)
+	sendCallEventToDevice(cl.caller, cl.callerDevice, "call_hangup", cl.id, userID, 0, "", reasonDeclined)
+	// Any of their devices that is ringing stops: it is not a missed call.
+	sendCallEvent(cl.callee, "call_hangup", cl.id, "", "", reasonDeclinedElsewhere)
 	return true
 }
 
@@ -245,52 +293,105 @@ func MissedCallsFor(userID string) []MissedCallInfo {
 	return out
 }
 
-// deliver sends a waiting offer, and the candidates queued with it, to the
-// callee. It reports whether they were sent; they're sent only once.
-func (t *callTable) deliver(cl *call) bool {
+// deliverTo sends one of the callee's devices its offer, and the candidates
+// queued with it (for a call from an app that sends them early). It reports
+// whether they were sent; they're sent only once.
+func (t *callTable) deliverTo(cl *call, device int) bool {
 	t.mu.Lock()
-	if cl.delivered || t.byID[cl.id] != cl {
+	offer, ok := cl.offers[device]
+	if !ok || cl.answered || t.byID[cl.id] != cl {
 		t.mu.Unlock()
 		return false
 	}
-	cl.delivered = true
-	offer, ice := cl.offer, cl.queuedICE
-	cl.offer, cl.queuedICE = "", nil
+	delete(cl.offers, device)
+	cl.ringing[device] = true
+	ice := cl.queuedICE
+	cl.queuedICE = nil
 	t.mu.Unlock()
 
-	if !sendCallEvent(cl.callee, "call_offer", cl.id, cl.caller, offer, "") {
+	if !sendCallEventToDevice(cl.callee, device, "call_offer", cl.id, cl.caller, cl.callerDevice, offer, "") {
 		// Gone again before it arrived; keep it for the next connection.
 		t.mu.Lock()
-		cl.delivered = false
-		cl.offer, cl.queuedICE = offer, append(ice, cl.queuedICE...)
+		delete(cl.ringing, device)
+		cl.offers[device] = offer
+		cl.queuedICE = append(ice, cl.queuedICE...)
 		t.mu.Unlock()
 		return false
 	}
 	for _, c := range ice {
-		sendCallEvent(cl.callee, "call_ice", cl.id, cl.caller, c, "")
+		sendCallEventToDevice(cl.callee, device, "call_ice", cl.id, cl.caller, cl.callerDevice, c, "")
 	}
 	return true
 }
 
-// queueICE keeps a caller's candidate while the offer hasn't reached the
-// callee. It reports false once the offer has been delivered.
-func (t *callTable) queueICE(cl *call, from, candidate string) bool {
+// deliverAll sends every callee device that is connected its offer, and
+// reports how many it reached.
+func (t *callTable) deliverAll(cl *call) int {
 	t.mu.Lock()
-	defer t.mu.Unlock()
-	if cl.delivered || !strings.EqualFold(from, cl.caller) {
-		return false
+	devices := make([]int, 0, len(cl.offers))
+	for d := range cl.offers {
+		devices = append(devices, d)
 	}
-	if len(cl.queuedICE) < maxQueuedICE {
-		cl.queuedICE = append(cl.queuedICE, candidate)
+	t.mu.Unlock()
+	reached := 0
+	for _, d := range devices {
+		if t.deliverTo(cl, d) {
+			reached++
+		}
 	}
-	return true
+	return reached
 }
 
-// connected is called when a user's WebSocket connects. A call that has been
-// waiting for them rings now, and calls they missed while away are reported.
-func (t *callTable) connected(userID string) {
+// relayICE passes on a candidate. Once the call is answered it is between the
+// two devices that are in it, and a candidate from any other device is
+// ignored. Before the answer, only an app that doesn't know about several
+// devices sends the caller's candidates: they go to the devices ringing, or
+// wait until one is.
+func (t *callTable) relayICE(cl *call, c *WSClient, candidate string) {
+	t.mu.Lock()
+	answered := cl.answered
+	fromCaller := strings.EqualFold(c.UserID, cl.caller)
+	if fromCaller && c.Device != cl.callerDevice {
+		t.mu.Unlock()
+		return
+	}
+	if !fromCaller && (!answered || c.Device != cl.calleeDevice) {
+		t.mu.Unlock()
+		return
+	}
+	if fromCaller && !answered {
+		if !cl.legacy {
+			t.mu.Unlock()
+			return
+		}
+		if len(cl.ringing) == 0 {
+			if len(cl.queuedICE) < maxQueuedICE {
+				cl.queuedICE = append(cl.queuedICE, candidate)
+			}
+			t.mu.Unlock()
+			return
+		}
+		devices := cl.ringingExcept(0)
+		t.mu.Unlock()
+		for _, d := range devices {
+			sendCallEventToDevice(cl.callee, d, "call_ice", cl.id, cl.caller, cl.callerDevice, candidate, "")
+		}
+		return
+	}
+	t.mu.Unlock()
+	if fromCaller {
+		cl.toCallee("call_ice", candidate, "")
+	} else {
+		cl.toCaller("call_ice", candidate, "")
+	}
+}
+
+// connected is called when one of a user's devices connects its WebSocket. A
+// call that has been waiting for that device rings now, and calls they
+// missed while away are reported.
+func (t *callTable) connected(userID string, device int) {
 	if cl := t.forUser(userID); cl != nil && strings.EqualFold(userID, cl.callee) {
-		t.deliver(cl)
+		t.deliverTo(cl, device)
 	}
 	for _, m := range missed.take(userID) {
 		b, _ := json.Marshal(map[string]string{
@@ -371,19 +472,23 @@ func (m *missedCalls) fresh(list []missedCall) []missedCall {
 	return out
 }
 
-// dropped is called when a user's last connection closes. An unanswered call
-// ends at once. An answered one is given callDropGrace to reconnect, since
-// a phone switching networks drops its WebSocket while the call's audio,
-// which doesn't go through the server, may carry on.
-func (t *callTable) dropped(userID string) {
+// dropped is called when one of a user's devices loses its connection. It
+// matters only to a device that is in the call: the caller's, or the callee's
+// that answered; before the answer, to a callee only once none of their devices
+// is left. A call that hasn't been answered ends at once. An answered one is
+// given callDropGrace to reconnect, since a phone switching networks drops its
+// WebSocket while the call's audio, which doesn't go through the server, may
+// carry on.
+func (t *callTable) dropped(userID string, device int) {
 	cl := t.forUser(userID)
 	if cl == nil {
 		return
 	}
+	isCaller := strings.EqualFold(userID, cl.caller)
 	if cl.silent {
 		// The callee doesn't know about this call, and the caller mustn't
 		// learn anything about the callee from it.
-		if strings.EqualFold(userID, cl.caller) {
+		if isCaller && device == cl.callerDevice {
 			t.end(cl)
 		}
 		return
@@ -391,32 +496,66 @@ func (t *callTable) dropped(userID string) {
 
 	t.mu.Lock()
 	answered := cl.answered
+	involved := false
+	switch {
+	case isCaller:
+		involved = device == cl.callerDevice
+	case answered:
+		involved = device == cl.calleeDevice
+	default:
+		involved = !Hub.IsOnline(userID)
+	}
+	if !involved {
+		t.mu.Unlock()
+		return
+	}
 	if answered {
 		if cl.dropTimer != nil {
 			cl.dropTimer.Stop()
 		}
 		cl.dropTimer = time.AfterFunc(callDropGrace, func() {
-			if Hub.IsOnline(userID) || !t.end(cl) {
+			if Hub.clientFor(userID, device) != nil || !t.end(cl) {
 				return
 			}
-			sendCallEvent(cl.other(userID), "call_hangup", cl.id, "", "", reasonDisconnected)
+			if isCaller {
+				cl.toCallee("call_hangup", "", reasonDisconnected)
+			} else {
+				cl.toCaller("call_hangup", "", reasonDisconnected)
+			}
 		})
 	}
 	t.mu.Unlock()
 
 	if !answered && t.end(cl) {
-		if strings.EqualFold(userID, cl.caller) {
+		if isCaller {
 			t.tellCallee(cl, reasonDisconnected)
 		} else {
-			sendCallEvent(cl.caller, "call_hangup", cl.id, "", "", reasonDisconnected)
+			sendCallEventToDevice(cl.caller, cl.callerDevice, "call_hangup", cl.id, "", 0, "", reasonDisconnected)
 		}
 	}
 }
 
 func sendCallEvent(to, msgType, callID, from, content, reason string) bool {
-	msg := map[string]string{"type": msgType, "call_id": callID}
+	return Hub.sendToUser(to, callFrame(msgType, callID, from, 0, content, reason))
+}
+
+// sendCallEventToDevice sends one device of the user a call message. fromDevice
+// is the sender's device, which the receiver needs to open what was sealed by
+// that device's session; it is left out when 0.
+func sendCallEventToDevice(to string, device int, msgType, callID, from string, fromDevice int, content, reason string) bool {
+	if device == 0 {
+		return Hub.sendToUser(to, callFrame(msgType, callID, from, fromDevice, content, reason))
+	}
+	return Hub.sendToDevice(to, device, callFrame(msgType, callID, from, fromDevice, content, reason))
+}
+
+func callFrame(msgType, callID, from string, fromDevice int, content, reason string) []byte {
+	msg := map[string]interface{}{"type": msgType, "call_id": callID}
 	if from != "" {
 		msg["sender_id"] = from
+	}
+	if fromDevice > 0 {
+		msg["sender_device"] = fromDevice
 	}
 	if content != "" {
 		msg["content"] = content
@@ -425,7 +564,7 @@ func sendCallEvent(to, msgType, callID, from, content, reason string) bool {
 		msg["reason"] = reason
 	}
 	b, _ := json.Marshal(msg)
-	return Hub.sendToUser(to, b)
+	return b
 }
 
 // isCallSignal reports whether a message type may use the larger size limit.
@@ -447,22 +586,23 @@ func handleCallMessage(c *WSClient, in models.WSMessage) bool {
 	case "call_offer":
 		startCall(c, in)
 	case "call_ring":
-		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && !cl.silent && !cl.answered && strings.EqualFold(c.UserID, cl.callee) {
-			sendCallEvent(cl.caller, "call_ring", cl.id, c.UserID, "", "")
+		cl := calls.lookup(in.CallID, c.UserID)
+		if cl != nil && !cl.silent && calls.mayRing(cl, c) {
+			cl.toCallerFrom(c.Device, "call_ring", "", "")
 		}
 	case "call_answer":
-		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && calls.answer(cl, c.UserID) {
-			sendCallEvent(cl.caller, "call_answer", cl.id, c.UserID, in.Content, "")
+		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && calls.answer(cl, c.UserID, c.Device) {
+			cl.toCaller("call_answer", in.Content, "")
 		}
 	case "call_ice":
-		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && !cl.silent && !calls.queueICE(cl, c.UserID, in.Content) {
-			sendCallEvent(cl.other(c.UserID), "call_ice", cl.id, c.UserID, in.Content, "")
+		if cl := calls.lookup(in.CallID, c.UserID); cl != nil && !cl.silent {
+			calls.relayICE(cl, c, in.Content)
 		}
 	case "call_update":
 		// A change to a call that is going, such as adding video: an offer or
 		// an answer, from either person, passed to the other. Sealed like the
 		// offer, so the server can't tell which it is or what it changes. Only
-		// once the call is answered.
+		// once the call is answered, and only between the two devices in it.
 		cl := calls.lookup(in.CallID, c.UserID)
 		if cl == nil {
 			return true
@@ -471,22 +611,44 @@ func handleCallMessage(c *WSClient, in models.WSMessage) bool {
 		calls.mu.Lock()
 		answered := cl.answered
 		calls.mu.Unlock()
-		if answered {
-			sendCallEvent(cl.other(c.UserID), "call_update", cl.id, c.UserID, in.Content, "")
+		if !answered {
+			return true
+		}
+		switch {
+		case strings.EqualFold(c.UserID, cl.caller) && c.Device == cl.callerDevice:
+			cl.toCallee("call_update", in.Content, "")
+		case strings.EqualFold(c.UserID, cl.callee) && c.Device == cl.calleeDevice:
+			cl.toCaller("call_update", in.Content, "")
 		}
 	case "call_hangup":
 		cl := calls.lookup(in.CallID, c.UserID)
-		if cl == nil || !calls.end(cl) {
+		if cl == nil || !calls.mayHangUp(cl, c) || !calls.end(cl) {
 			return true
 		}
+		fromCaller := strings.EqualFold(c.UserID, cl.caller)
 		reason := reasonEnded
-		if in.Reason == reasonDeclined && !cl.answered && strings.EqualFold(c.UserID, cl.callee) {
+		if in.Reason == reasonDeclined && !cl.answered && !fromCaller {
 			reason = reasonDeclined
 		}
-		if strings.EqualFold(c.UserID, cl.caller) && !cl.answered {
+		switch {
+		case fromCaller && !cl.answered:
 			calls.tellCallee(cl, reason)
-		} else if !cl.silent {
-			sendCallEvent(cl.other(c.UserID), "call_hangup", cl.id, c.UserID, "", reason)
+		case cl.silent:
+		case fromCaller:
+			cl.toCallee("call_hangup", "", reason)
+		default:
+			// The callee's device that answered, or turned the call down. If
+			// it turned it down, the callee's other devices stop ringing, and it
+			// isn't a missed call for them.
+			sendCallEventToDevice(cl.caller, cl.callerDevice, "call_hangup", cl.id, c.UserID, c.Device, "", reason)
+			if !cl.answered {
+				calls.mu.Lock()
+				others := cl.ringingExcept(c.Device)
+				calls.mu.Unlock()
+				for _, d := range others {
+					sendCallEventToDevice(cl.callee, d, "call_hangup", cl.id, "", 0, "", reasonDeclinedElsewhere)
+				}
+			}
 		}
 	default:
 		return false
@@ -494,9 +656,40 @@ func handleCallMessage(c *WSClient, in models.WSMessage) bool {
 	return true
 }
 
+// mayRing reports whether c is one of the callee's devices the offer was sent
+// to, and the call is still ringing.
+func (t *callTable) mayRing(cl *call, c *WSClient) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return !cl.answered && strings.EqualFold(c.UserID, cl.callee) && cl.ringing[c.Device]
+}
+
+// mayHangUp reports whether c is a device that may end the call: the caller's
+// that placed it; the callee's that answered; or, while it rings, one of the
+// callee's devices that it rang (turning it down).
+func (t *callTable) mayHangUp(cl *call, c *WSClient) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if strings.EqualFold(c.UserID, cl.caller) {
+		return c.Device == cl.callerDevice
+	}
+	if cl.answered {
+		return c.Device == cl.calleeDevice
+	}
+	return cl.ringing[c.Device]
+}
+
+// toCallerFrom sends the caller's device a message from one of the callee's
+// devices, such as that it is ringing, before any of them has answered.
+func (cl *call) toCallerFrom(device int, msgType, content, reason string) bool {
+	return sendCallEventToDevice(cl.caller, cl.callerDevice, msgType, cl.id, cl.callee, device, content, reason)
+}
+
 func startCall(c *WSClient, in models.WSMessage) {
 	callee := in.ReceiverID
-	unavailable := func() { sendCallEvent(c.UserID, "call_hangup", in.CallID, "", "", reasonUnavailable) }
+	unavailable := func() {
+		sendCallEventToDevice(c.UserID, c.Device, "call_hangup", in.CallID, "", 0, "", reasonUnavailable)
+	}
 
 	if in.CallID == "" || len(in.CallID) > 64 || callee == "" || strings.EqualFold(callee, c.UserID) {
 		unavailable()
@@ -513,7 +706,10 @@ func startCall(c *WSClient, in models.WSMessage) {
 		return
 	}
 
-	cl := &call{id: in.CallID, caller: c.UserID, callee: callee}
+	cl := &call{
+		id: in.CallID, caller: c.UserID, callee: callee, callerDevice: c.Device,
+		offers: map[int]string{}, ringing: map[int]bool{},
+	}
 
 	// If the callee has blocked the caller, it rings for the caller only and
 	// times out, so they can't tell they were blocked.
@@ -525,28 +721,54 @@ func startCall(c *WSClient, in models.WSMessage) {
 		return
 	}
 	if inAnyCall(callee) {
-		sendCallEvent(c.UserID, "call_busy", in.CallID, callee, "", "")
+		sendCallEventToDevice(c.UserID, c.Device, "call_busy", in.CallID, callee, 0, "", "")
 		return
+	}
+	// The offer comes sealed once for each of the callee's devices. An app that
+	// doesn't know about several devices sends one, for their first.
+	for _, cp := range in.Copies {
+		if strings.EqualFold(cp.UserID, callee) && cp.Device >= 1 && cp.Content != "" {
+			cl.offers[cp.Device] = cp.Content
+		}
+	}
+	if len(cl.offers) == 0 {
+		if in.Content == "" {
+			unavailable()
+			return
+		}
+		cl.legacy = true
+		cl.offers[1] = in.Content
 	}
 	// A callee whose app is closed is woken with a push, and the call rings
 	// for them once they connect. Without a way to wake them, it can't ring.
 	canPush, wake := pushHooks()
-	online := Hub.IsOnline(callee)
-	if !online && !canPush(ctx, callee) {
+	online, offline := 0, 0
+	for d := range cl.offers {
+		if Hub.clientFor(callee, d) != nil {
+			online++
+		} else {
+			offline++
+		}
+	}
+	if online == 0 && !canPush(ctx, callee) {
 		unavailable()
 		return
 	}
-	cl.offer = in.Content
 	if !calls.start(cl) {
 		unavailable()
 		return
 	}
-	if !online {
+	if online == 0 {
 		wake(callee)
 		return
 	}
-	if !calls.deliver(cl) {
+	if calls.deliverAll(cl) == 0 {
 		calls.end(cl)
 		unavailable()
+		return
+	}
+	// Devices that were closed ring when they connect, woken by a push.
+	if offline > 0 && canPush(ctx, callee) {
+		wake(callee)
 	}
 }

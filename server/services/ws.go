@@ -403,7 +403,7 @@ func (h *WSHub) Run() {
 				go h.broadcastStatus(client.UserID, true)
 			}
 			// A call may be waiting for them (their app was woken by a push).
-			go calls.connected(client.UserID)
+			go calls.connected(client.UserID, client.Device)
 			go groupCalls.connected(client.UserID)
 
 		case client := <-h.Unregister:
@@ -425,12 +425,13 @@ func (h *WSHub) Run() {
 			h.mu.Unlock()
 
 			client.Close()
-			// The user is offline, and their calls end, only when the last
-			// device has gone. (Calls belong to the user, not to a device,
-			// until ringing every device is built.)
+			// A call ends when the device in it goes. The user is offline, and
+			// their group calls end, only when the last device has gone.
+			if current {
+				go calls.dropped(client.UserID, client.Device)
+			}
 			if lastDevice {
 				go h.broadcastStatus(client.UserID, false)
-				go calls.dropped(client.UserID)
 				go groupCalls.dropped(client.UserID)
 			}
 		}
