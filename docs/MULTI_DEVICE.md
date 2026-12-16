@@ -45,14 +45,18 @@ If you don't approve within 5 minutes the request is deleted. A request that was
 
 ## Sending: one copy per device
 
-The app asks the server for the recipient's **device list** with a prekey bundle for each, then:
+The app asks the server for the recipient's **device list** with a prekey bundle for each (`GET /api/e2ee/bundles/{userId}`), then sends one `chat` frame with a `copies` list:
 
-- encrypts the message for each of the recipient's devices, and
-- encrypts a **sync copy** for each of your own other devices. It carries the recipient and says it was sent by you, so it shows as a message you sent. This replaces "Sent from another device".
+- one ciphertext for each of the recipient's devices, and
+- a **sync copy** for each of your own other devices. It arrives with `"sync": true` and shows as a message you sent. This replaces "Sent from another device".
 
-It sends the copies in one request, each marked with the device it is for. The server stores a row per copy and delivers it to that device, or keeps it until that device connects.
+**How it is stored.** `messages` keeps one row per message, as before. Its `content` is the copy for the receiver's lowest-numbered device (`content_device` says which), and every other copy, including the sync copies, goes in `message_copies`. So history, receipts, edit, delete, expiry, export and the conversation list still see one message, a sync copy can't show up as a chat with yourself, and sending the same message ID again changes nothing. The server delivers each device only its own copy.
 
-**Stale lists.** The app says which devices it encrypted for. If the recipient's list has changed (a device was added or removed), the server answers `409 devices_changed` with the current list and stores nothing. The app fetches the new bundles, encrypts again and retries. This is the only way the sender finds out, so a new device never silently misses a message.
+**Stale lists.** The server checks the copies against the devices the two accounts have *now*. If they aren't exactly those devices, nothing is stored or delivered and the sender gets an `error` frame, `devices_changed`, with the current lists. It fetches the new bundles, encrypts again and sends the same message ID again. This is the only way the sender finds out, so a new device never silently misses a message.
+
+**Older apps.** A message with no copies still works between two accounts that each have one device. If either has several, it is refused with `update_required`, so a message never reaches only one of the devices.
+
+A frame with copies may be up to 64 KB (5 devices for the receiver and 4 of your own, about 4 KB each); any other chat frame stays at 4 KB.
 
 ## Telling people
 

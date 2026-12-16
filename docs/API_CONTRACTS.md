@@ -1547,6 +1547,42 @@ Persists the message and delivers it live to online recipients. Offline recipien
 - `silent` is optional (default `false`). Set it for a message that only carries an [action](#structured-messages) such as a reaction. The server stores it and relays it (with `silent: true`), but it is not the chat's last message in [`/api/messages/conversations`](#3-conversations), doesn't count as unread, and sends no [push ping](#the-ping). It still appears in history. The flag is the only thing the server learns about an action: not what it is. The REST [`POST /api/messages`](#1-send-message) doesn't accept it.
 - For a group, send `group_id` instead of `receiver_id`. The sender must be a member, or the message is dropped without a reply. If the group is [admins-only](#7-update-group-details), only an admin's message is accepted, apart from actions (a reaction, a vote or a pin), which members can still send. The server checks that an action really is one: its text must end with the hidden action line, with a `kind` of `reaction`, `vote` or `pin`.
 
+**Several devices: send a copy for each.** When the receiver, or you, have more than one [device](#14-devices-on-your-account), a direct message is sent with `copies` instead of `content`: one ciphertext for **each of the receiver's devices** and for **each of your own other devices** (not the one sending). Fetch the bundles with [`GET /api/e2ee/bundles/{userId}`](#fetch-the-bundles-of-all-devices) to encrypt them. `message_id` is required.
+
+```json
+{
+  "type": "chat",
+  "message_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  "receiver_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+  "copies": [
+    { "user_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "device": 1, "content": "<for their device 1>" },
+    { "user_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "device": 2, "content": "<for their device 2>" },
+    { "user_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "device": 2, "content": "<for your other device 2>" }
+  ]
+}
+```
+
+- The copies must be for **exactly** the devices there are now (at most 10 copies, no duplicates, none for the sending device). Otherwise nothing is stored or delivered, and you get a [`devices_changed`](#when-a-message-is-refused-for-its-devices) error with the current lists: fetch the new bundles, encrypt again and send the same `message_id` again. A frame with `copies` may be up to 64 KB; any other chat frame is still limited to 4 KB.
+- The server keeps the copy for the receiver's **lowest-numbered device** as the message's content and the others separately, and delivers each device **only its own copy**. A device of yours other than the sender gets the message with `"sync": true`: it is a message you sent. Sending the same `message_id` again changes nothing that was stored.
+- A message with no `copies` still works between two accounts that each have one device. If either has several, it is refused with `update_required` (so it can't reach only one device).
+- A note to yourself has copies for your other devices only.
+- Group messages don't use copies: a sender-key message is one ciphertext for everyone.
+
+#### When a message is refused for its devices
+
+```json
+{
+  "type": "error",
+  "error_code": "devices_changed",
+  "error": "This person's devices changed. Sending again.",
+  "message_id": "<message_id>",
+  "receiver_id": "<receiver_id>",
+  "devices": { "<receiver_id>": [1, 2], "<your id>": [1, 3] }
+}
+```
+
+`devices` lists the device numbers each account has now (yours includes the device that sent). Other error codes for a direct message: `update_required` (the receiver or you have several devices and the frame had no `copies`) and `send_failed` (a malformed list, a receiver with no keys, or a server problem; send again or give up). All carry the `message_id`.
+
 #### 2. Read Receipt
 
 ```json
@@ -1611,6 +1647,8 @@ Each sender is sent a [`message_delivered`](#10-message-delivered) event. Readin
 ```
 
 For group messages, `group_id` is set instead of `receiver_id`.
+
+For an account with several devices, `content` is the copy for **this** device, and a message you sent from another device arrives with `"sync": true` (its `sender_id` is you and `receiver_id` the person you wrote to). Frames never carry other devices' copies.
 
 #### 2. Incoming Chat Message (reply)
 
@@ -2011,6 +2049,10 @@ If the receiver has [blocked](#7-block-a-user) the sender, the message is droppe
 #### `400 Bad Request`
 
 `"Invalid json payload structure"`, `"Receiver identity token required"`, `"message content cannot be empty"`, `"cannot send a message to yourself"`, or a database error message.
+
+#### `409 Conflict`
+
+`"error_code": "update_required"` when you or the receiver have more than one [device](#14-devices-on-your-account). This route carries one ciphertext, which would reach only one of them: send over the WebSocket with [`copies`](#1-send-chat-message) instead.
 
 ### 2. Direct Message History
 
