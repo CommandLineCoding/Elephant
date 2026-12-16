@@ -1859,7 +1859,7 @@ The `content` of `call_offer`, `call_answer`, `call_ice` and `call_update` is th
 
 | Event | Sent by | Relayed to | Fields |
 |---|---|---|---|
-| `call_offer` | caller | callee | `call_id`, `receiver_id` (when sending), `content` |
+| `call_offer` | caller | callee | `call_id`, `receiver_id` (when sending), `content` or `copies` (see [devices](#calls-with-several-devices)) |
 | `call_ring` | callee | caller | `call_id`: the callee's phone is ringing |
 | `call_answer` | callee | caller | `call_id`, `content` |
 | `call_ice` | either person | the other | `call_id`, `content` |
@@ -1901,6 +1901,8 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
 |---|---|
 | `ended` | Someone hung up. This is the default when a client sends no reason or an unknown one. |
 | `declined` | The callee declined before answering. |
+| `answered_elsewhere` | Sent to the callee's other devices when one of them answered. They stop ringing. It is not a missed call. |
+| `declined_elsewhere` | Sent to the callee's other devices when one of them declined. |
 | `timeout` | Nobody answered within 60 seconds. Sent to both people. |
 | `unavailable` | The call couldn't start: the callee isn't connected and has no [push endpoint](#5-register-a-push-endpoint) to wake them, you don't share a chat or group, you've blocked them, or you're already in a call. |
 | `disconnected` | The other person's connection dropped and didn't come back. A ringing call ends at once. An answered call is given 30 seconds, because a phone switching networks reconnects while the audio may carry on. |
@@ -1921,6 +1923,16 @@ Other events only need `call_id` (plus `content` or `reason`). The server knows 
   ```
 
   Missed calls are kept in memory, at most 20 per person for 24 hours. Waiting calls and missed calls are lost if the server restarts. A closed app can read them earlier with [`GET /api/calls/missed`](#missed-calls), and the server pings it once more when the call ends so it can stop ringing.
+
+#### Calls with several devices
+
+When the callee has several [devices](#14-devices-on-your-account), every one of them rings, and the first to answer takes the call.
+
+- **Starting:** the caller seals the offer once for each of the callee's devices and sends `copies` in place of `content`, as for a [chat message](#1-send-chat-message): `"copies": [{ "user_id": "<callee>", "device": 2, "content": "<content>" }, ...]`. Copies for anyone but the callee are ignored. A `call_offer` with only `content` (an app that doesn't know about devices) rings the callee's first device. Each device is sent its own copy, with `sender_device`: the caller's device that placed the call. Devices that are offline are woken with a [ping](#the-ping) and ring when they connect, each with its own copy, unless the call was answered by then. If another device answers first, a device that was never connected is pinged once more, so it stops ringing.
+- **Answering:** the first `call_answer` from a device that was rung wins. The answer goes to the caller's device only, with `sender_device` set to the answering device, so the caller seals what follows for that device. The callee's other devices get `call_hangup` with `answered_elsewhere`. A later answer is ignored. Declining on one device ends the call for all of them: the caller gets `declined`, the other devices get `declined_elsewhere`.
+- **After the answer** the call is between two devices only: the caller's device that placed it and the callee's that answered. `call_ice`, `call_update` and `call_hangup` go from one to the other, with `sender_device`, and are ignored from any other device. The caller's other devices are never told of the call.
+- **Candidates before the answer:** with `copies`, the server doesn't relay the caller's `call_ice` until the call is answered (there is no one yet to seal it for), so the caller holds them and sends them after the answer. An app that sends `content` only may still send them early, as before.
+- **A dropped connection** ends an answered call (after the grace period) when it is one of the two devices in it. A device that isn't in the call going offline doesn't matter. A caller's device that drops while the call rings ends it.
 
 #### Group calls
 
