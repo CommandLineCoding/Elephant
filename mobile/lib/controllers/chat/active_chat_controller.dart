@@ -890,6 +890,28 @@ class ActiveChatController extends ChangeNotifier {
     return (null, optimisticMsg);
   }
 
+  /// Puts a line in a chat that only this phone has (nothing is sent), such as
+  /// "Asha added a device". It is kept with the chat's messages.
+  Future<void> addNotice(String chatId, String content) async {
+    final notice = Message(
+      id: 'notice-${_uuid.v4()}',
+      senderId: 'system',
+      receiverId: chatId,
+      content: content,
+      createdAt: DateTime.now(),
+      isRead: true,
+    );
+    try {
+      await DatabaseHelper.instance.insertMessage(notice.toRow(chatId));
+    } catch (e) {
+      debugPrint("Couldn't save a chat notice: $e");
+    }
+    if (currentChatUserId == chatId) {
+      activeChat = [...activeChat, notice];
+      notifyListeners();
+    }
+  }
+
   /// The server refused a message we sent (a group that needs encryption our
   /// members' apps can't do yet): forget it, so it isn't kept and retried.
   Future<void> dropRefusedSend(String messageId) async {

@@ -1,3 +1,5 @@
+import 'package:mobile/core/device_notice.dart';
+import 'package:mobile/widgets/device_note_row.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -1764,6 +1766,27 @@ class _ChatPageState extends State<ChatPage> {
         final prev = i > 0 ? messages[i - 1] : null;
         final next = i < messages.length - 1 ? messages[i + 1] : null;
         final isMe = _isMine(msg);
+
+        final addedDevices = deviceAddedOf(msg.payload);
+        if (addedDevices != null) {
+          final newDay =
+              prev == null ||
+              DaySeparator.label(prev.createdAt) !=
+                  DaySeparator.label(msg.createdAt);
+          return Column(
+            key: ValueKey(msg.id),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (newDay) DaySeparator(date: msg.createdAt),
+              DeviceNoteRow(
+                note: deviceAddedText(
+                  _nameOf(widget.chatUserId),
+                  addedDevices.length,
+                ),
+              ),
+            ],
+          );
+        }
 
         final timer = timerOf(msg.payload);
         if (timer != null) {
