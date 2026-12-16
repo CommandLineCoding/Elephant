@@ -298,6 +298,11 @@ class ActiveChatController extends ChangeNotifier {
 
   bool _isMine(Message msg) => msg.isFrom(_myId);
 
+  /// A direct message we sent from another of our own devices: the server gives
+  /// this device a copy made for it, which can be read.
+  Future<bool> _sentFromAnotherDevice(Message msg, bool inGroup) async =>
+      !inGroup && msg.senderDevice != await SignalService().ownDevice.number();
+
   /// Plaintext byte budget for the open chat.
   int get messageByteLimit => isCurrentChatGroup
       ? ServerLimits.maxGroupMessageBytes
@@ -528,8 +533,10 @@ class ActiveChatController extends ChangeNotifier {
       if (localIsReadable && !editedSinceCache) {
         content = local.content;
       } else if (_isMine(msg) &&
-          !(MessageEnvelope.tryParse(msg.content)?.isPlaintext ?? true)) {
+          !(MessageEnvelope.tryParse(msg.content)?.isPlaintext ?? true) &&
+          !await _sentFromAnotherDevice(msg, inGroup)) {
         // Our own DMs are encrypted for the recipient and can't be read back.
+        // (One sent from another of our devices comes with a copy for this one.)
         content = localIsReadable
             ? local.content
             : MessageEnvelope.locked('Sent from another device');
@@ -771,7 +778,10 @@ class ActiveChatController extends ChangeNotifier {
       return ('Message is too long.', null);
     }
 
-    String securePayload;
+    // What goes out: for a group, one payload; for a person, one ciphertext, or
+    // a copy for each device when they (or we) have several.
+    String? securePayload;
+    DirectPayload? direct;
     if (isGroup) {
       try {
         securePayload = await _groupPayload(targetId, cleanContent);
@@ -780,17 +790,9 @@ class ActiveChatController extends ChangeNotifier {
         return ("Couldn't check who is in this group. Try again.", null);
       }
     } else {
-      final sessionReady = await SignalService().establishSessionIfNeeded(
-        targetId,
-      );
-      if (!sessionReady) {
-        return (
-          "This contact hasn't set up encryption yet. Try again once they've opened Elephant.",
-          null,
-        );
-      }
       try {
-        securePayload = await SignalService().encryptDirect(
+        direct = await SignalService().prepareDirect(
+          _myId,
           targetId,
           cleanContent,
         );
@@ -801,6 +803,13 @@ class ActiveChatController extends ChangeNotifier {
           null,
         );
       }
+      if (direct == null) {
+        return (
+          "This contact hasn't set up encryption yet. Try again once they've opened Elephant.",
+          null,
+        );
+      }
+      securePayload = direct.content;
     }
 
     final clientMessageId = _uuid.v4();
@@ -809,11 +818,16 @@ class ActiveChatController extends ChangeNotifier {
       receiverId: isGroup ? null : targetId,
       groupId: isGroup ? targetId : null,
       content: securePayload,
+      copies: direct?.copies,
       replyToMessageId: replyingTo?.id,
       silent: silent,
       expiresIn: life,
     );
-    if (WebSocketService.frameSize(frame) > ServerLimits.maxWsFrameBytes) {
+    final frameLimit = WebSocketService.frameLimit(
+      'chat',
+      withCopies: direct?.isFanOut ?? false,
+    );
+    if (WebSocketService.frameSize(frame) > frameLimit) {
       return ('Message is too long.', null);
     }
 
@@ -854,6 +868,7 @@ class ActiveChatController extends ChangeNotifier {
           'receiverId': isGroup ? null : targetId,
           'groupId': isGroup ? targetId : null,
           'content': securePayload,
+          'copies': direct?.copies,
           'replyToMessageId': replyingTo?.id,
           'silent': silent,
           'expiresIn': life?.inSeconds,

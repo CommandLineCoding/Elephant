@@ -13,6 +13,10 @@ import 'services/push/push_service.dart';
 import 'services/app_lock.dart';
 import 'services/panic_wipe.dart';
 import 'services/db_services.dart';
+import 'models/message.dart';
+import 'services/chat/direct_resender.dart';
+import 'services/signal_service.dart';
+import 'services/ws_service.dart';
 import 'services/expiry_sweeper.dart';
 import 'services/chat_appearance.dart';
 import 'services/privacy_settings.dart';
@@ -117,6 +121,26 @@ Future<void> main(List<String> args) async {
   );
   activeChatController.groupEncryption = groupEncryption;
 
+  // A message sent to devices that have changed is sent again for the devices
+  // there are now, from the text this phone kept.
+  final directResender = DirectResender(
+    myId: currentUserId,
+    loadMessage: (id) async {
+      final db = await DatabaseHelper.instance.database;
+      final rows = await db.query(
+        'messages',
+        where: 'id = ? COLLATE NOCASE',
+        whereArgs: [id],
+      );
+      return rows.isEmpty ? null : Message.fromRow(rows.first);
+    },
+    syncDevices: SignalService().syncDevices,
+    prepare: SignalService().prepareDirect,
+    emit: WebSocketService().emit,
+    requeue: (id, payload) =>
+        DatabaseHelper.instance.queueAction(id, 'send_chat', payload),
+  );
+
   runApp(
     MultiProvider(
       providers: [
@@ -150,6 +174,8 @@ Future<void> main(List<String> args) async {
                   );
                 }
               },
+              onDevicesChanged: (messageId, devices) =>
+                  directResender.resend(messageId, devices),
               onStatusChanged: () =>
                   unawaited(Statuses.instance.refresh(currentUserId())),
             ),
