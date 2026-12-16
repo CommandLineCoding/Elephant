@@ -176,3 +176,71 @@ func TestOnlyOneCopyPerDeviceOfAMessage(t *testing.T) {
 		t.Error("a second copy for the same device was accepted")
 	}
 }
+
+func TestFetchBundlesGivesEachDeviceItsOwnKeysAndPrekey(t *testing.T) {
+	ctx := context.Background()
+	uid := contactTestUser(t, "bun1")
+	repo := NewE2EERepository()
+	for _, device := range []string{MainDevice, "tablet"} {
+		err := repo.SaveDeviceKeys(ctx, uid, models.UploadKeysReq{
+			DeviceID: device, IdentityKey: "key-" + device, SignedPrekey: "spk-" + device, Signature: "sig-" + device,
+			OneTimePrekeys: []models.OneTimeKeyReq{{ID: 7, Content: "otp-" + device}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	bundles, err := repo.FetchBundles(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bundles) != 2 {
+		t.Fatalf("got %d bundles", len(bundles))
+	}
+	for i, device := range []string{MainDevice, "tablet"} {
+		b := bundles[i]
+		if b.DeviceID != device || b.DeviceNumber != i+1 || b.IdentityKey != "key-"+device || b.SignedPrekey != "spk-"+device {
+			t.Errorf("bundle %d = %+v", i, b)
+		}
+		if b.OneTimePrekeyBody == nil || *b.OneTimePrekeyBody != "otp-"+device || *b.OneTimePrekeyID != 7 {
+			t.Errorf("%s got the wrong one-time prekey", device)
+		}
+	}
+	if n := countRows(t, `SELECT count(*) FROM one_time_prekeys WHERE user_id = $1::uuid`, uid); n != 0 {
+		t.Errorf("%d one-time prekeys were not used up", n)
+	}
+}
+
+func TestFetchBundlesWithOneDeviceOutOfPrekeysStillGivesTheOthers(t *testing.T) {
+	ctx := context.Background()
+	uid := contactTestUser(t, "bun2")
+	repo := NewE2EERepository()
+	uploadDevice(t, uid, MainDevice, "k1") // no one-time prekeys
+	err := repo.SaveDeviceKeys(ctx, uid, models.UploadKeysReq{
+		DeviceID: "tablet", IdentityKey: "k2", SignedPrekey: "s", Signature: "g",
+		OneTimePrekeys: []models.OneTimeKeyReq{{ID: 1, Content: "otp"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bundles, err := repo.FetchBundles(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bundles[0].OneTimePrekeyBody != nil {
+		t.Error("the device with no prekeys was given one")
+	}
+	if bundles[1].OneTimePrekeyBody == nil {
+		t.Error("the other device's prekey was not given")
+	}
+}
+
+func TestFetchBundlesOfSomeoneWithNoKeysIsEmpty(t *testing.T) {
+	uid := contactTestUser(t, "bun3")
+	bundles, err := NewE2EERepository().FetchBundles(context.Background(), uid)
+	if err != nil || len(bundles) != 0 {
+		t.Errorf("got %v, %v", bundles, err)
+	}
+}

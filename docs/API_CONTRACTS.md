@@ -136,6 +136,7 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | POST | [/api/e2ee/keys](#1-upload-prekey-bundle) | Yes | Upload identity key, signed prekey and one-time prekeys |
 | PUT | [/api/e2ee/features](#set-what-a-device-supports) | Yes | Say what this device supports, such as `group_e2ee` |
 | GET | [/api/e2ee/bundle/{userId}?device_id=](#2-fetch-prekey-bundle) | Yes | Fetch a user's prekey bundle (consumes one one-time prekey) |
+| GET | [/api/e2ee/bundles/{userId}](#fetch-the-bundles-of-all-devices) | Yes | Fetch a bundle for each of a user's devices (consumes one one-time prekey of each) |
 | POST | [/api/e2ee/verify](#3-set-contact-verification) | Yes | Mark a contact's identity key as verified or unverified |
 | GET | [/api/e2ee/verify/{userId}](#4-get-contact-verification) | Yes | Get your verification status for a contact |
 | POST | [/api/e2ee/reset](#5-reset-encryption-keys) | Yes | Wipe the server-side keys of this device (password re-auth) |
@@ -2782,6 +2783,7 @@ Returns a user's public keys so that you can start a session with them. Each cal
   "data": {
     "user_id": "<user_id>",
     "device_id": "main",
+    "device_number": 1,
     "identity_key": "<base64>",
     "signed_prekey": "<base64>",
     "signature": "<base64>",
@@ -2790,6 +2792,8 @@ Returns a user's public keys so that you can start a session with them. Each cal
   }
 }
 ```
+
+`device_number` is the number the Signal address is built from: the device's address is `(user_id, device_number)`. It is 1 for the one device every account has had so far. This endpoint returns one device (`main` unless you pass `device_id`) and keeps its shape.
 
 #### `404 Not Found`
 
@@ -2801,6 +2805,23 @@ Returned when the user hasn't uploaded keys yet:
   "error": "device keys not found for target identity profile"
 }
 ```
+
+#### Fetch the bundles of all devices
+
+`GET /api/e2ee/bundles/{userId}` returns a bundle for **each** of the user's [devices](#14-devices-on-your-account), the first device first, so a message can be encrypted for all of them. Each bundle is as above, and each call consumes one one-time prekey **per device**. A device that has none left has no `one_time_prekey_*` fields but is still listed.
+
+```json
+{
+  "success": true,
+  "data": {
+    "devices": [
+      { "user_id": "<user_id>", "device_id": "main", "device_number": 1, "identity_key": "<base64>", "signed_prekey": "<base64>", "signature": "<base64>", "one_time_prekey_id": 1, "one_time_prekey_body": "<base64>" }
+    ]
+  }
+}
+```
+
+`404 Not Found` with the same message as above when the user has no keys (or the ID isn't valid).
 
 ### 3. Set Contact Verification
 

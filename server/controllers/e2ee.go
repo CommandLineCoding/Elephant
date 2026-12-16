@@ -71,6 +71,24 @@ func HandleGetPrekeyBundle(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: bundle})
 }
 
+// HandleGetPrekeyBundles handles GET /api/e2ee/bundles/{userId}: a bundle for
+// each of the person's devices, so a message can be encrypted for all of them.
+// (GET /api/e2ee/bundle/{userId} returns the one device and keeps its shape.)
+func HandleGetPrekeyBundles(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	targetUID := chi.URLParam(r, "userId")
+
+	svc := services.NewE2EEService()
+	bundles, err := svc.GetBundles(r.Context(), targetUID)
+	if err != nil || len(bundles) == 0 {
+		w.WriteHeader(http.StatusNotFound)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "device keys not found for target identity profile"})
+		return
+	}
+
+	_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: true, Data: map[string]interface{}{"devices": bundles}})
+}
+
 func HandleSetVerification(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	uid, _ := r.Context().Value(middlewares.UserIDKey).(string)

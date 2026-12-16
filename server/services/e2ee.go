@@ -31,6 +31,11 @@ func (s *E2EEService) GetBundle(ctx context.Context, targetUID, deviceID string)
 	return s.repo.FetchBundle(ctx, targetUID, deviceID)
 }
 
+// GetBundles returns a bundle for each of the user's devices.
+func (s *E2EEService) GetBundles(ctx context.Context, targetUID string) ([]models.PrekeyBundle, error) {
+	return s.repo.FetchBundles(ctx, targetUID)
+}
+
 func (s *E2EEService) CheckKeysExhaustion(ctx context.Context, uid string, deviceID string) (int, bool, error) {
 	count, err := s.repo.GetOTPCount(ctx, uid, deviceID)
 	if err != nil {
