@@ -181,6 +181,14 @@ class Harness {
   ];
   bool online = true;
   int incomingShown = 0;
+
+  /// The device each text was encrypted for (null: not named), and the device
+  /// each content was decrypted as coming from.
+  final encryptedFor = <int?>[];
+  final decryptedFrom = <int>[];
+
+  /// Seals the offer for the callee's devices; null seals once, for the first.
+  Future<OfferSeal> Function(String peer, String text)? sealHook;
   late final CallController call;
   FakeMedia? nextMedia;
 
@@ -200,8 +208,18 @@ class Harness {
         return true;
       },
       // "Encryption" the test can see through: the peer's ID wraps the text.
-      encrypt: (peer, text) async => 'enc($peer):$text',
-      decrypt: (peer, content) async {
+      encrypt: (peer, text, {device}) async {
+        encryptedFor.add(device);
+        return 'enc($peer):$text';
+      },
+      sealOffer: (peer, text) async {
+        final hook = sealHook;
+        if (hook != null) return hook(peer, text);
+        encryptedFor.add(null);
+        return OfferSeal.single('enc($peer):$text');
+      },
+      decrypt: (peer, content, {device = 1}) async {
+        decryptedFrom.add(device);
         final prefix = 'enc(me):';
         return content.startsWith(prefix)
             ? content.substring(prefix.length)

@@ -32,6 +32,17 @@ enum CallPhase {
   ended,
 }
 
+/// An offer sealed for the devices that should ring: one `content` for a person
+/// with one device, or an entry in `copies` for each of their devices.
+class OfferSeal {
+  final String? content;
+  final List<Map<String, Object>>? copies;
+
+  const OfferSeal.single(String this.content) : copies = null;
+  const OfferSeal.copies(List<Map<String, Object>> this.copies)
+    : content = null;
+}
+
 /// One-to-one voice calls (see "Calls" in docs/API_CONTRACTS.md).
 ///
 /// The server relays the call setup; the SDP and ICE candidates are
@@ -50,10 +61,18 @@ class CallController extends ChangeNotifier {
   /// Sends a WebSocket event. Returns false when it couldn't be sent.
   final bool Function(Map<String, dynamic> event) send;
 
-  /// Encrypts text for a contact, and decrypts what they sent (null if it
-  /// can't be read).
-  final Future<String> Function(String peerId, String text) encrypt;
-  final Future<String?> Function(String peerId, String content) decrypt;
+  /// Encrypts text for one of a contact's devices (the first one they have,
+  /// if none is named), and decrypts what one of their devices sent (null if it
+  /// can't be read). A call is between two devices, and each has a session of
+  /// its own.
+  final Future<String> Function(String peerId, String text, {int? device})
+  encrypt;
+  final Future<String?> Function(String peerId, String content, {int device})
+  decrypt;
+
+  /// Seals the offer for every device of the contact. Without it, the offer is
+  /// sealed once, for their first device.
+  final Future<OfferSeal> Function(String peerId, String text)? sealOffer;
 
   /// The servers for a call, or null if the server doesn't support calls.
   final Future<List<Map<String, dynamic>>?> Function() iceServers;
@@ -79,6 +98,7 @@ class CallController extends ChangeNotifier {
     required this.send,
     required this.encrypt,
     required this.decrypt,
+    this.sealOffer,
     required this.iceServers,
     required this.nameOf,
     this.onIncoming,
@@ -130,6 +150,10 @@ class CallController extends ChangeNotifier {
   String? _offer;
   bool _remoteReady = false;
   bool _signalOpen = false;
+
+  /// The other person's device this call is with: the caller's device that
+  /// placed it, or the callee's that answered. Null until it is known.
+  int? _peerDevice;
   final List<String> _remoteCandidates = [];
   final List<String> _localCandidates = [];
   Timer? _connectTimer;
@@ -190,22 +214,30 @@ class CallController extends ChangeNotifier {
       await _refreshOutputs(id, useHeadset: true);
       final offer = await media.createOffer();
       if (!_isCurrent(id)) return _discard(media);
-      final content = await encrypt(peerId!, offer);
+      final seal =
+          await (sealOffer ??
+              (peer, text) async =>
+                  OfferSeal.single(await encrypt(peer, text)))(peerId!, offer);
       if (!_isCurrent(id)) return _discard(media);
       final sent = send({
         'type': 'call_offer',
         'call_id': id,
         'receiver_id': peerId,
-        'content': content,
+        if (seal.copies != null)
+          'copies': seal.copies
+        else
+          'content': seal.content,
       });
       if (!sent) return _abort(id, "You're offline");
+      // With an offer for several devices, we don't yet know which will
+      // answer, so the candidates wait for the answer.
+      _signalOpen = seal.copies == null;
     } catch (e) {
       debugPrint('Call setup failed: $e');
       return _abort(id, _setupError(e));
     }
 
-    _signalOpen = true;
-    _flushLocalCandidates(id);
+    if (_signalOpen) _flushLocalCandidates(id);
     unawaited(sounds.inCall(true, name: peerName));
     return null;
   }
@@ -239,7 +271,7 @@ class CallController extends ChangeNotifier {
       if (!_isCurrent(id)) return _discard(media);
       _remoteReady = true;
       await _flushRemoteCandidates();
-      final content = await encrypt(peerId!, answer);
+      final content = await encrypt(peerId!, answer, device: _peerDevice);
       if (!_isCurrent(id)) return;
       send({'type': 'call_answer', 'call_id': id, 'content': content});
     } catch (e) {
@@ -354,7 +386,7 @@ class CallController extends ChangeNotifier {
 
   Future<void> _sendUpdate(String id, String description) async {
     try {
-      final content = await encrypt(peerId!, description);
+      final content = await encrypt(peerId!, description, device: _peerDevice);
       if (!_isCurrent(id)) return;
       if (!send({'type': 'call_update', 'call_id': id, 'content': content})) {
         debugPrint("Couldn't send the change to the call");
@@ -381,7 +413,11 @@ class CallController extends ChangeNotifier {
   Future<void> _onUpdate(String id, Map<String, dynamic> data) async {
     if (!_isCurrent(id) || phase != CallPhase.connected) return;
     final media = _media;
-    final text = await decrypt(peerId!, data['content']?.toString() ?? '');
+    final text = await decrypt(
+      peerId!,
+      data['content']?.toString() ?? '',
+      device: _peerDevice ?? 1,
+    );
     if (text == null || media == null || !_isCurrent(id)) return;
     final String? type;
     try {
@@ -558,7 +594,12 @@ class CallController extends ChangeNotifier {
     final from = data['sender_id']?.toString().toLowerCase();
     if (from == null || from.isEmpty || isActive) return;
 
-    final offer = await decrypt(from, data['content']?.toString() ?? '');
+    final callerDevice = _deviceOf(data);
+    final offer = await decrypt(
+      from,
+      data['content']?.toString() ?? '',
+      device: callerDevice,
+    );
     if (offer == null) {
       // We can't read it, so we can't answer. Let the caller know at once.
       send({'type': 'call_hangup', 'call_id': id, 'reason': 'ended'});
@@ -578,6 +619,7 @@ class CallController extends ChangeNotifier {
     _reset();
     callId = id;
     peerId = from;
+    _peerDevice = callerDevice;
     outgoing = false;
     video = sdpHasVideo(offer);
     startedAt = DateTime.now();
@@ -609,7 +651,14 @@ class CallController extends ChangeNotifier {
     if (!_isCurrent(id) || !outgoing) return;
     if (phase != CallPhase.calling && phase != CallPhase.ringing) return;
 
-    final answer = await decrypt(peerId!, data['content']?.toString() ?? '');
+    // The first of the callee's devices to answer takes the call: from here it
+    // is with that device.
+    final answeringDevice = _deviceOf(data);
+    final answer = await decrypt(
+      peerId!,
+      data['content']?.toString() ?? '',
+      device: answeringDevice,
+    );
     if (!_isCurrent(id)) return;
     if (answer == null) {
       _finish("Couldn't connect", CallOutcome.failed, hangup: 'ended');
@@ -620,6 +669,10 @@ class CallController extends ChangeNotifier {
     notifyListeners();
     try {
       await _media?.acceptAnswer(answer);
+      _peerDevice = answeringDevice;
+      // Candidates held back until we knew which device to seal them for.
+      _signalOpen = true;
+      _flushLocalCandidates(id);
       _remoteReady = true;
       await _flushRemoteCandidates();
     } catch (e) {
@@ -634,7 +687,11 @@ class CallController extends ChangeNotifier {
 
   Future<void> _onRemoteCandidate(String id, Map<String, dynamic> data) async {
     if (!_isCurrent(id)) return;
-    final candidate = await decrypt(peerId!, data['content']?.toString() ?? '');
+    final candidate = await decrypt(
+      peerId!,
+      data['content']?.toString() ?? '',
+      device: _peerDevice ?? 1,
+    );
     if (candidate == null || !_isCurrent(id)) return;
     if (!_remoteReady) {
       // Candidates can arrive before the offer is answered or the answer is
@@ -649,7 +706,28 @@ class CallController extends ChangeNotifier {
     }
   }
 
+  /// The number of the other person's device an event came from. Servers that
+  /// don't know about devices leave it out: their first device.
+  static int _deviceOf(Map<String, dynamic> data) {
+    final n = data['sender_device'];
+    return n is num && n >= 1 && n <= 255 ? n.toInt() : 1;
+  }
+
   void _onRemoteHangup(String? reason) {
+    // One of our other devices took the call, or turned it down: this one
+    // stops ringing, and it is not a missed call.
+    if (!outgoing &&
+        (phase == CallPhase.incoming || phase == CallPhase.connecting) &&
+        (reason == 'answered_elsewhere' || reason == 'declined_elsewhere')) {
+      _finish(
+        reason == 'answered_elsewhere'
+            ? 'Answered on another device'
+            : 'Declined on another device',
+        CallOutcome.missed,
+        log: false,
+      );
+      return;
+    }
     switch (phase) {
       case CallPhase.incoming:
         _finish('Missed call', CallOutcome.missed);
@@ -691,7 +769,7 @@ class CallController extends ChangeNotifier {
     final pending = List.of(_localCandidates);
     _localCandidates.clear();
     for (final c in pending) {
-      encrypt(peerId!, c).then((content) {
+      encrypt(peerId!, c, device: _peerDevice).then((content) {
         if (_isCurrent(id)) {
           send({'type': 'call_ice', 'call_id': id, 'content': content});
         }
@@ -761,7 +839,12 @@ class CallController extends ChangeNotifier {
 
   /// Ends the call: tells the other side if [hangup] is set, stops the audio,
   /// records it in the chat, and shows [text] briefly.
-  void _finish(String text, CallOutcome outcome, {String? hangup}) {
+  void _finish(
+    String text,
+    CallOutcome outcome, {
+    String? hangup,
+    bool log = true,
+  }) {
     final id = callId;
     final peer = peerId;
     if (id == null || peer == null || !isActive) return;
@@ -774,19 +857,21 @@ class CallController extends ChangeNotifier {
         : DateTime.now().difference(connectedAt!);
     _stop();
 
-    unawaited(
-      log.add(
-        CallLogEntry(
-          id: id,
-          chatId: peer,
-          outgoing: outgoing,
-          outcome: outcome,
-          startedAt: startedAt ?? DateTime.now(),
-          duration: duration,
-          video: video,
+    if (log) {
+      unawaited(
+        this.log.add(
+          CallLogEntry(
+            id: id,
+            chatId: peer,
+            outgoing: outgoing,
+            outcome: outcome,
+            startedAt: startedAt ?? DateTime.now(),
+            duration: duration,
+            video: video,
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     phase = CallPhase.ended;
     endedText = text;
@@ -830,6 +915,7 @@ class CallController extends ChangeNotifier {
     _offer = null;
     _remoteReady = false;
     _signalOpen = false;
+    _peerDevice = null;
     _changing = false;
     _remoteCandidates.clear();
     _localCandidates.clear();
