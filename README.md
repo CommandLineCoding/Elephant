@@ -12,16 +12,19 @@ Elephant is a privacy-first, open-source messaging application built with Go and
 
 ## Screenshots
 
-Elephant 0.6.0 on a phone, a tablet and an emulator, with test accounts.
+Elephant 1.0.0 on two emulators and a tablet-sized screen, with test accounts.
 
 <table>
-<tr><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/01-chat-list-mention.png" width="190" alt="Filters, folders and an @ for mentions"><br><sub>Filters, folders and an @ for mentions</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/02-group-poll-reaction-mention.png" width="190" alt="Polls, reactions, stars and @mentions"><br><sub>Polls, reactions, stars and @mentions</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/04-location-and-link-preview.png" width="190" alt="Location and link preview"><br><sub>Location and link preview</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/12-folder-filter.png" width="190" alt="Your own folders"><br><sub>Your own folders</sub></td></tr>
-<tr><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/06-group-phone-dark.png" width="190" alt="Group on a phone (dark)"><br><sub>Group on a phone (dark)</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/05-location-and-link-preview-phone-dark.png" width="190" alt="The same chat on the other phone"><br><sub>The same chat on the other phone</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/08-deleted-for-everyone-phone-dark.png" width="190" alt="Deleted for everyone"><br><sub>Deleted for everyone</sub></td><td align="center" valign="top"><img src="docs/screenshots/v0.6.0/03-message-menu.png" width="190" alt="Message menu"><br><sub>Message menu</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/11-chat-list.png" width="190" alt="Chats, groups and your status"><br><sub>Chats, groups and your status</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/09-group-chat.png" width="190" alt="An encrypted group chat"><br><sub>An encrypted group chat</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/10-group-chat-dark.png" width="190" alt="The same group (dark)"><br><sub>The same group (dark)</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/01-link-a-new-phone.png" width="190" alt="A new phone shows its code to link"><br><sub>A new phone shows its code to link</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/02-linked-devices.png" width="190" alt="Linked devices"><br><sub>Linked devices</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/04-safety-number-per-device.png" width="190" alt="A safety number for each device"><br><sub>A safety number for each device</sub></td></tr>
+<tr><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/05-added-a-device-notice.png" width="190" alt="A contact added a device"><br><sub>A contact added a device</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/08-call-on-the-linked-phone.png" width="190" alt="A call answered on the linked phone"><br><sub>A call answered on the linked phone</sub></td><td align="center" valign="top"><img src="docs/screenshots/v1.0.0/03-linked-devices-dark.png" width="190" alt="Linked devices (dark)"><br><sub>Linked devices (dark)</sub></td></tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/v0.6.0/07-group-tablet-dark.png" width="420" alt="A group chat on a tablet"><br><sub>A group chat on a tablet</sub></p>
+<p align="center"><img src="docs/screenshots/v1.0.0/07-call-rings-every-device.png" width="380" alt="A call rings every device of the person called"><br><sub>A call rings every device of the person called, and the first to answer takes it</sub></p>
 
-More are in [`docs/screenshots/v0.6.0/`](docs/screenshots/v0.6.0/).
+<p align="center"><img src="docs/screenshots/v1.0.0/12-tablet.png" width="420" alt="A group chat on a tablet"><br><sub>A group chat on a tablet</sub></p>
+
+More are in [`docs/screenshots/v1.0.0/`](docs/screenshots/v1.0.0/) (and [`v0.6.0`](docs/screenshots/v0.6.0/) for folders, polls, stars and more).
 
 ## Features
 
