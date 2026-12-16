@@ -111,7 +111,7 @@ func (r *GroupRepository) GetGroupMembers(ctx context.Context, groupID string) (
 func (r *GroupRepository) GetGroupMessages(ctx context.Context, groupID, readerID string, before time.Time, limit int) ([]models.Message, error) {
 	query := `
 		SELECT 
-			m.id, m.sender_id, m.content, m.created_at, m.edited_at, m.reply_to_message_id, m.deleted_at,
+			m.id, m.sender_id, m.sender_device, m.content, m.created_at, m.edited_at, m.reply_to_message_id, m.deleted_at,
 			q.sender_id AS quoted_sender_id, q.content AS quoted_content, m.expires_at
 		FROM messages m
 		LEFT JOIN messages q ON m.reply_to_message_id = q.id
@@ -141,7 +141,7 @@ func (r *GroupRepository) GetGroupMessages(ctx context.Context, groupID, readerI
 		var m models.Message
 		var qSender, qContent *string
 
-		err := rows.Scan(&m.ID, &m.SenderID, &m.Content, &m.CreatedAt, &m.EditedAt, &m.ReplyToMessageID, &m.DeletedAt, &qSender, &qContent, &m.ExpiresAt)
+		err := rows.Scan(&m.ID, &m.SenderID, &m.SenderDevice, &m.Content, &m.CreatedAt, &m.EditedAt, &m.ReplyToMessageID, &m.DeletedAt, &qSender, &qContent, &m.ExpiresAt)
 		if err != nil {
 			return nil, err
 		}
