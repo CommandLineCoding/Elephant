@@ -644,6 +644,7 @@ func (c *WSClient) ReadPump() {
 
 		case "chat":
 			incoming.SenderID = c.UserID
+			incoming.SenderDevice = c.Device
 			incoming.Timestamp = time.Now()
 
 			// A blocked sender's direct message is dropped: not stored, not
@@ -723,6 +724,7 @@ func (c *WSClient) ReadPump() {
 				enriched := map[string]interface{}{
 					"type":                m.Type,
 					"sender_id":           m.SenderID,
+					"sender_device":       m.SenderDevice,
 					"receiver_id":         m.ReceiverID,
 					"group_id":            m.GroupID,
 					"content":             m.Content,

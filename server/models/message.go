@@ -9,9 +9,12 @@ type QuotedMessage struct {
 }
 
 type Message struct {
-	ID               string         `json:"id"`
-	SenderID         string         `json:"sender_id"`
-	ReceiverID       string         `json:"receiver_id,omitempty"`
+	ID         string `json:"id"`
+	SenderID   string `json:"sender_id"`
+	ReceiverID string `json:"receiver_id,omitempty"`
+	// SenderDevice is the number of the sender's device that sent it, which the
+	// reader needs to pick the right session to decrypt with.
+	SenderDevice     int            `json:"sender_device,omitempty"`
 	GroupID          string         `json:"group_id,omitempty"`
 	Content          string         `json:"content"`
 	CreatedAt        time.Time      `json:"created_at"`

@@ -10,8 +10,11 @@ type MessageCopy struct {
 }
 
 type WSMessage struct {
-	Type             string    `json:"type"`
-	SenderID         string    `json:"sender_id,omitempty"`
+	Type     string `json:"type"`
+	SenderID string `json:"sender_id,omitempty"`
+	// SenderDevice is the sender's device that sent it, so a recipient knows
+	// which session to decrypt with. Only the server sets it.
+	SenderDevice     int       `json:"sender_device,omitempty"`
 	ReceiverID       string    `json:"receiver_id,omitempty"`
 	GroupID          string    `json:"group_id,omitempty"`
 	Content          string    `json:"content,omitempty"`
