@@ -580,3 +580,36 @@ func TestFramesAndHistoryTellWhichDeviceSentAMessage(t *testing.T) {
 		t.Errorf("history says the sender device is %v (code %d), want 2", got[id], code)
 	}
 }
+
+func TestGroupHistoryTellsWhichDeviceSentAMessage(t *testing.T) {
+	g, admin, member, _ := aGroup(t)
+	adminID, _, _ := services.ParseToken(admin)
+	insert := func(device int, content string) {
+		t.Helper()
+		if _, err := config.DB.Exec(context.Background(), `
+			INSERT INTO messages (sender_id, group_id, content, sender_device) VALUES ($1::uuid, $2::uuid, $3, $4)`,
+			adminID, g.ID, content, device); err != nil {
+			t.Fatal(err)
+		}
+	}
+	insert(1, "from the first device")
+	insert(3, "from the third device")
+
+	code, resp := callJSON(t, "GET", "/api/groups/"+g.ID+"/messages", member, nil)
+	if code != http.StatusOK {
+		t.Fatalf("history: %d", code)
+	}
+	raw, _ := json.Marshal(resp.Data)
+	var msgs []struct {
+		Content      string `json:"content"`
+		SenderDevice int    `json:"sender_device"`
+	}
+	_ = json.Unmarshal(raw, &msgs)
+	got := map[string]int{}
+	for _, m := range msgs {
+		got[m.Content] = m.SenderDevice
+	}
+	if got["from the first device"] != 1 || got["from the third device"] != 3 {
+		t.Errorf("sender devices = %v, want 1 and 3", got)
+	}
+}
