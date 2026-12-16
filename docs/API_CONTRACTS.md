@@ -2454,6 +2454,8 @@ Returns the groups you belong to, newest first.
 
 Returns group messages, newest first.
 
+
+Each message carries `sender_device`: the number of the sender's [device](#14-devices-on-your-account) that sent it, which a reader needs to pick that device's group key (every device of a person has its own sender key). It is 1 for an account with one device.
 - **URL:** `/api/groups/{id}/messages?before={timestamp}&limit={limit}`
 - **Method:** `GET`
 - **Authentication Required:** `YES` (member)
