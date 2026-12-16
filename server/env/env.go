@@ -73,6 +73,12 @@ var (
 	// docs/GROUP_E2EE.md.
 	GROUP_E2EE_REQUIRED string
 
+	// MULTI_DEVICE: when "true", a signed-in device can approve a new device
+	// for the same account (up to 5). Default "false": no device can be linked.
+	// Everyone needs an app that supports it for such an account to work well.
+	// See docs/MULTI_DEVICE.md.
+	MULTI_DEVICE string
+
 	// PUSH_ALLOW_PRIVATE_ENDPOINTS: allow UnifiedPush endpoints on private/loopback
 	// addresses over plain HTTP, e.g. a self-hosted ntfy on your LAN. Default "false".
 	PUSH_ALLOW_PRIVATE_ENDPOINTS string
@@ -149,6 +155,7 @@ func init() {
 	CLEANUP_INTERVAL_MINUTES = getEnv("CLEANUP_INTERVAL_MINUTES", "10")
 	PUSH_JITTER_SECONDS = getEnv("PUSH_JITTER_SECONDS", "10")
 	GROUP_E2EE_REQUIRED = getEnv("GROUP_E2EE_REQUIRED", "false")
+	MULTI_DEVICE = getEnv("MULTI_DEVICE", "false")
 	PUSH_ALLOW_PRIVATE_ENDPOINTS = getEnv("PUSH_ALLOW_PRIVATE_ENDPOINTS", "false")
 	APP_LINK_FINGERPRINTS = getEnv("APP_LINK_FINGERPRINTS",
 		"ED:08:4D:C4:C9:06:E1:BB:75:13:80:32:81:2E:BE:0B:A2:2B:A7:8D:A7:3A:26:B8:69:D3:50:53:C0:AB:5F:1D")

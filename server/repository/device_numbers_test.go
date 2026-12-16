@@ -122,31 +122,6 @@ func TestTwoDevicesOfOneAccountCannotShareANumber(t *testing.T) {
 	}
 }
 
-func TestAnAccountHasOnlyOneDeviceWaitingForApproval(t *testing.T) {
-	uid := contactTestUser(t, "dev7")
-	insert := func() error {
-		_, err := config.DB.Exec(context.Background(), `
-			INSERT INTO pending_devices (user_id, name, identity_key, signed_prekey, signed_prekey_signature, secret_hash, expires_at)
-			VALUES ($1::uuid, 'Pixel', 'k', 's', 'g', 'h', $2)`, uid, time.Now().Add(5*time.Minute))
-		return err
-	}
-	if err := insert(); err != nil {
-		t.Fatal(err)
-	}
-	if err := insert(); err == nil {
-		t.Error("a second waiting device was accepted")
-	}
-
-	// Once approved it no longer counts, and the account can ask again.
-	if _, err := config.DB.Exec(context.Background(),
-		`UPDATE pending_devices SET approved_at = NOW() WHERE user_id = $1::uuid`, uid); err != nil {
-		t.Fatal(err)
-	}
-	if err := insert(); err != nil {
-		t.Errorf("a new request after an approval failed: %v", err)
-	}
-}
-
 func TestMessageCopiesGoWithTheMessage(t *testing.T) {
 	alice, bob := contactTestUser(t, "dev8a"), contactTestUser(t, "dev8b")
 	id := sendMsg(t, alice, bob, "for device 1", time.Now())

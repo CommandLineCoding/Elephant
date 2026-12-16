@@ -32,11 +32,17 @@ func (r *RefreshTokenRepository) StoreToken(ctx context.Context, userID, tokenHa
 // StoreSessionToken records the refresh token of a new session. sessionID is
 // the ID the access token already carries; empty lets the database pick one.
 func (r *RefreshTokenRepository) StoreSessionToken(ctx context.Context, userID, sessionID, deviceName, tokenHash string, expiresAt time.Time) error {
+	return r.StoreDeviceSessionToken(ctx, userID, sessionID, deviceName, tokenHash, expiresAt, 1)
+}
+
+// StoreDeviceSessionToken is StoreSessionToken for a session that belongs to
+// one of the account's devices (user_devices.device_number).
+func (r *RefreshTokenRepository) StoreDeviceSessionToken(ctx context.Context, userID, sessionID, deviceName, tokenHash string, expiresAt time.Time, device int) error {
 	query := `
-		INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_id, device_name)
-		VALUES ($1, $2, $3, COALESCE(NULLIF($4, '')::uuid, gen_random_uuid()), $5);
+		INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_id, device_name, device_number)
+		VALUES ($1, $2, $3, COALESCE(NULLIF($4, '')::uuid, gen_random_uuid()), $5, $6);
 	`
-	_, err := config.DB.Exec(ctx, query, userID, tokenHash, expiresAt, sessionID, deviceName)
+	_, err := config.DB.Exec(ctx, query, userID, tokenHash, expiresAt, sessionID, deviceName, device)
 	return err
 }
 

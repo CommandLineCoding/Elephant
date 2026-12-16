@@ -101,6 +101,10 @@ A request to a route that doesn't exist returns `404`, and a known path with the
 | DELETE | [/api/users/me/sessions](#11-signed-in-devices) | Yes | Sign out every device but this one |
 | GET | [/api/users/me/devices](#14-devices-on-your-account) | Yes | List the devices that can read your messages |
 | DELETE | [/api/users/me/devices/{number}](#14-devices-on-your-account) | Yes | Remove one of them |
+| POST | [/api/devices/link](#link-a-device) | No | A new device asks to be linked to an account (only when `MULTI_DEVICE` is on) |
+| POST | [/api/devices/link/{id}/poll](#link-a-device) | No | The new device checks whether it was approved, and collects its login once |
+| GET | [/api/devices/link/{id}](#link-a-device) | Yes | Look at a request before approving it |
+| POST | [/api/devices/link/{id}/approve](#link-a-device) | Yes | Approve it, making it a device of your account |
 | GET | [/api/calls/ice-servers](#ice-servers) | Yes | STUN/TURN servers and credentials for a call (rate limited) |
 | GET | [/api/calls/pending](#pending-call) | Yes | The call ringing for you, after a push woke the app (rate limited) |
 | POST | [/api/calls/{id}/decline](#decline-a-call) | Yes | Turn down a ringing call without a WebSocket (rate limited) |
@@ -1157,6 +1161,35 @@ Removes a device: its keys and one-time prekeys, the message copies waiting for 
 - `400 Bad Request`: `"Invalid device number"` (not a number from 1 to 255).
 - `404 Not Found`: `"No such device"`, including a device that belongs to someone else.
 - `409 Conflict`: `"This is your only device, so it can't be removed"`.
+
+#### Link a device
+
+Adds a device to the account without signing in on it: the new phone asks, and a device that is already signed in approves. See [`docs/MULTI_DEVICE.md`](MULTI_DEVICE.md) for the whole flow. **Every route here is `404 Not Found` with `"error_code": "multi_device_off"` unless the server's `MULTI_DEVICE` setting is on.**
+
+**`POST /api/devices/link`** (no sign-in; limited per IP address). The new device sends its name and public keys, as it would [upload](#1-upload-prekey-bundle) them. Keys are required, none may be over 2,048 characters, there are at most 100 one-time prekeys, and the body is at most 128 KB (`400 Bad Request` otherwise).
+
+```json
+{
+  "name": "Galaxy Tab S9",
+  "identity_key": "<base64>",
+  "signed_prekey": "<base64>",
+  "signature": "<base64>",
+  "one_time_prekeys": [{ "id": 1, "content": "<base64>" }],
+  "features": ["group_e2ee"]
+}
+```
+
+`201 Created` with the request's ID, the **secret** only this device keeps (shown here once, never put it in the QR code) and when the request runs out, 5 minutes from now. `503` when too many devices are waiting server-wide.
+
+```json
+{ "success": true, "data": { "link_id": "<uuid>", "secret": "<random>", "expires_at": "<Timestamp>" } }
+```
+
+**`GET /api/devices/link/{id}`** (signed in). What an approving device shows: `{ "name", "identity_key", "created_at", "expires_at" }`. `404` if there is no such request, it was approved already, or it ran out.
+
+**`POST /api/devices/link/{id}/approve`** (signed in, by a device that has uploaded its keys; `403` otherwise). Makes the waiting device a device of your account, with the keys it sent, and answers `{ "device_number": 2 }`. It works once, and only before the request runs out (`404` otherwise). `409` with `"error_code": "device_limit"` when the account has 5 devices, or has used all its device numbers. Your other devices get a [`devices_changed`](#14-devices-changed) event.
+
+**`POST /api/devices/link/{id}/poll`** (no sign-in; limited per IP address) with `{ "secret": "<the secret>" }`. Until it is approved it answers `{ "status": "pending" }`. After approval it answers **once** with the new device's login, in the shape of a [sign-in](#2-login-user): `{ "status": "approved", "user": {...}, "tokens": {...}, "device_number": 2, "device_id": "d2" }`. The tokens are for a session that belongs to the new device. A wrong secret and an unknown request are both `404`. A request that ran out, or whose login was collected already, is `410 Gone`.
 
 ## Reports Endpoints
 

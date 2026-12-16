@@ -1,6 +1,6 @@
 # One account on several devices
 
-Status: **design**, for #384. Part of the multi-device epic, #194. Nothing here is built yet. The server work is #195 and the app work is #196, and both change once this note is agreed.
+Status: **design**, for #384. Part of the multi-device epic, #194. The server work (#195) is being built from this note, and the app work (#196) comes after it. Where the build differs, this text says how it works now.
 
 Today an account has one device. Its keys live on the phone, the server keeps one live connection per user, and a message you send from another phone shows up as "Sent from another device" because only the sending phone can read it. This note says how an account gets up to five devices, each with its own keys, that all receive every message.
 
@@ -8,7 +8,7 @@ Today an account has one device. Its keys live on the phone, the server keeps on
 
 Every device has its **own Signal identity**, its own prekeys and its own sessions. Nothing secret is copied from one device to another. To send a message, the app encrypts it **once for each device** of the recipient and once for each of your **other** devices. The server stores and delivers each copy to the device it is for and still can't read any of them.
 
-A new device is added by a person, from a device that is already signed in. Knowing the password is not enough.
+A new device is added by a person, from a device that is already signed in. The password is not involved, so knowing it is not enough.
 
 ## Decisions
 
@@ -29,15 +29,19 @@ The server's `user_devices` table already has one row per `(user_id, device_id)`
 
 ## Linking a device
 
-1. On the new phone you sign in as usual (username and password, and two-step code if it is on). This gives it a **limited session** that can do nothing except ask to be linked and poll for the answer.
-2. The new phone makes its identity keys and prekeys, registers them as a **pending device**, and shows a QR code. The code holds the pending device's id, a one-time secret and its identity key fingerprint. It expires in 5 minutes.
-3. On a signed-in phone, **Settings → Linked devices → Link a device** opens the scanner. After scanning, it shows what it found: the new device's name, when it asked, and a short code that is also on the new phone's screen. Matching the two codes is how you know you scanned your own phone's code and not someone else's.
-4. You tap **Approve**. The server turns the pending device into a real one, gives it a number, and gives the new phone a full session.
-5. Every other device is told, and each person's phones show "A new device was added to your account".
+The new phone **needs no sign-in**. Approving it from a device that is already signed in is the only gate, like Signal's. That also works for accounts that sign in with Google or GitHub, which have no password.
 
-If you don't approve, the pending device is deleted after 5 minutes. Someone who has only your password gets as far as step 2 and then waits for a scan that never comes.
+1. On the new phone, choose **Link to an existing account**. It makes its identity keys and prekeys and asks the server to link it (`POST /api/devices/link`). The server keeps the request for **5 minutes** and answers with a request ID and a **secret** that only this phone ever sees.
+2. The phone shows a **QR code** with the request ID and a short code made from its identity key. **The secret is never in the QR code**, so anyone who photographs it still can't collect the login.
+3. On a signed-in phone, **Settings → Linked devices → Link a device** scans the code, loads the request (`GET /api/devices/link/{id}`) and shows the new device's name and the same short code. You compare the two codes, and tap **Approve**. With the app lock on, it asks for the fingerprint first.
+4. The server turns the request into a device of the account, with the **keys exactly as the new phone sent them** (the ones whose short code you compared). It hands out the next device number, in one step that also keeps the account to 5 devices. Every other device is told (`devices_changed`).
+5. The new phone, which has been polling with its secret (`POST /api/devices/link/{id}/poll`), now collects its **login**: tokens for a session that belongs to the new device, and who it was linked to. This happens **once**. The phone shows which account it joined, so someone who approved a request meant for a different account would be noticed.
 
-Approving needs the signed-in phone to be unlocked, so with the app lock on it asks for the fingerprint first.
+If you don't approve within 5 minutes the request is deleted. A request that was approved but never collected is taken off the account again after 2 minutes (its number stays used).
+
+**What stops a stranger:** the server keeps requests for a short time and only releases a login to the phone that made the request; the only way to give that phone an account is approval from a device that is already signed in. Asking needs no sign-in, so it is limited per IP address, the number of waiting requests is capped for the whole server, and the request body is small.
+
+**What can still go wrong:** someone could persuade you to scan *their* QR code and approve it. The server can't tell. The app guards against it by only starting from **Link a device**, showing the device name and the short code on a confirm screen, and sending the "added a device" notice to your other devices and, when you next message them, to your contacts. A device can also only change its own keys, so a linked device can't overwrite another's.
 
 ## Sending: one copy per device
 
@@ -63,10 +67,10 @@ A contact counts as **verified** only when all of their current devices are. A n
 ## What the server does
 
 - **Registry.** `GET /api/users/me/devices` lists your devices, and `DELETE /api/users/me/devices/{n}` removes one: its keys and sessions are deleted and its login is ended. Removing the device you are using signs you out. A linked device can't remove the last device on the account.
-- **Linking.** `POST /api/devices/link` (limited session) registers the pending device. `GET /api/devices/link/{id}` returns its state. `POST /api/devices/link/{id}/approve` (full session, a linked device) approves it. Each is rate-limited per user and per IP, and an account can have only one pending device at a time.
+- **Linking.** `POST /api/devices/link` (no sign-in) asks to be linked, `POST /api/devices/link/{id}/poll` (no sign-in, needs the secret) collects the login, and `GET /api/devices/link/{id}` and `POST /api/devices/link/{id}/approve` (a signed-in device that has set up its keys) show and approve a request. The first two are limited per IP address. All four answer `404` unless the server's `MULTI_DEVICE` setting is on.
 - **Bundles.** `GET /api/e2ee/bundle/{userId}` returns a list, one bundle per device. The one-time prekey for each device is used once, as today.
 - **Hub.** The WebSocket hub keeps connections per device (`user → device → connection`), not per user. Presence and typing are still per user: a user is online if any device is.
-- **Cap.** Linking a sixth device is refused.
+- **Cap.** Linking a sixth device is refused. Numbers are not reused, so an account can link 254 devices in all (numbers 2 to 255) over its life; after that it can't link more.
 - **Push.** UnifiedPush endpoints are already per device, so each device gets its own wake-up.
 
 ## Calls
