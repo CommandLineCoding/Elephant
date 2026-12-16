@@ -1,5 +1,6 @@
 import '../core/constants.dart';
 import '../core/mention.dart';
+import '../core/message_envelope.dart';
 import '../core/message_payload.dart';
 import '../core/message_summary.dart';
 
@@ -55,6 +56,11 @@ class Message {
   /// session to decrypt with, as each device has its own. It comes from the
   /// server and isn't kept on this phone.
   final int senderDevice;
+
+  /// The server marked it silent: an action or keys between two apps. One this
+  /// phone can't open is not shown as a locked message. It comes from the
+  /// server and isn't kept on this phone.
+  final bool silent;
   final String receiverId;
   final String content;
   final DateTime createdAt;
@@ -78,6 +84,7 @@ class Message {
     required this.id,
     required this.senderId,
     this.senderDevice = 1,
+    this.silent = false,
     required this.receiverId,
     required this.content,
     required this.createdAt,
@@ -147,6 +154,11 @@ class Message {
   /// An action (a reaction, a vote, a pin) rather than something to show.
   bool get isAction => payload?.isAction ?? false;
 
+  /// Whether the message list leaves it out: an action, or a silent message
+  /// that can't be read (the keys two apps swap, already used on this phone).
+  bool get isHidden =>
+      isAction || (silent && MessageEnvelope.isUnreadable(content));
+
   bool isFrom(String? currentUserId) {
     final sender = senderId.trim().toLowerCase();
     return sender == 'me' ||
@@ -176,6 +188,7 @@ class Message {
           '',
       senderId: json['sender_id']?.toString() ?? '',
       senderDevice: _deviceNumber(json['sender_device']),
+      silent: json['silent'] == true,
       receiverId: json['receiver_id']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
       createdAt:
@@ -260,6 +273,7 @@ class Message {
       id: id ?? this.id,
       senderId: senderId,
       senderDevice: senderDevice,
+      silent: silent,
       receiverId: receiverId,
       content: content ?? this.content,
       createdAt: createdAt,

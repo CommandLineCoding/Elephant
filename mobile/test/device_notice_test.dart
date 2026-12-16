@@ -137,6 +137,16 @@ void main() {
       );
     });
 
+    test('a contact never verified has no device added since a check', () {
+      final r = verificationOf(
+        serverVerified: false,
+        devices: [1, 2],
+        verified: null,
+      );
+      expect(r.verified, isFalse);
+      expect(r.unverified, isEmpty);
+    });
+
     test('lists every unchecked device, lowest first', () {
       expect(
         verificationOf(
