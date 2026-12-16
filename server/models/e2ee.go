@@ -22,8 +22,11 @@ type FeaturesReq struct {
 }
 
 type PrekeyBundle struct {
-	UserID            string  `json:"user_id"`
-	DeviceID          string  `json:"device_id"`
+	UserID   string `json:"user_id"`
+	DeviceID string `json:"device_id"`
+	// DeviceNumber is the number the Signal address is built from: the
+	// device's address is (UserID, DeviceNumber).
+	DeviceNumber      int     `json:"device_number"`
 	IdentityKey       string  `json:"identity_key"`
 	SignedPrekey      string  `json:"signed_prekey"`
 	Signature         string  `json:"signature"`

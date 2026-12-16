@@ -85,7 +85,7 @@ func (r *E2EERepository) FetchBundle(ctx context.Context, targetUID, deviceID st
 	defer tx.Rollback(ctx)
 
 	baseQuery := `
-		SELECT identity_key, signed_prekey, signed_prekey_signature 
+		SELECT device_number, identity_key, signed_prekey, signed_prekey_signature 
 		FROM user_devices 
 		WHERE user_id = $1::uuid AND device_id = $2;
 	`
@@ -93,7 +93,7 @@ func (r *E2EERepository) FetchBundle(ctx context.Context, targetUID, deviceID st
 	b.UserID = targetUID
 	b.DeviceID = deviceID
 
-	err = tx.QueryRow(ctx, baseQuery, targetUID, deviceID).Scan(&b.IdentityKey, &b.SignedPrekey, &b.Signature)
+	err = tx.QueryRow(ctx, baseQuery, targetUID, deviceID).Scan(&b.DeviceNumber, &b.IdentityKey, &b.SignedPrekey, &b.Signature)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errors.New("device keys not found for target identity profile")
@@ -101,6 +101,19 @@ func (r *E2EERepository) FetchBundle(ctx context.Context, targetUID, deviceID st
 		return nil, err
 	}
 
+	takeOneTimePrekey(ctx, tx, &b)
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return &b, nil
+}
+
+// takeOneTimePrekey adds one of the device's one-time prekeys to the bundle and
+// deletes it, so no one else gets it. A device that has run out has none, and
+// the bundle works without.
+func takeOneTimePrekey(ctx context.Context, tx pgx.Tx, b *models.PrekeyBundle) {
 	otpQuery := `
 		DELETE FROM one_time_prekeys 
 		WHERE id = (
@@ -112,17 +125,49 @@ func (r *E2EERepository) FetchBundle(ctx context.Context, targetUID, deviceID st
 	`
 	var otpID int
 	var otpBody string
-	err = tx.QueryRow(ctx, otpQuery, targetUID, deviceID).Scan(&otpID, &otpBody)
-	if err == nil {
+	if err := tx.QueryRow(ctx, otpQuery, b.UserID, b.DeviceID).Scan(&otpID, &otpBody); err == nil {
 		b.OneTimePrekeyID = &otpID
 		b.OneTimePrekeyBody = &otpBody
 	}
+}
 
-	if err := tx.Commit(ctx); err != nil {
+// FetchBundles returns a prekey bundle for each of the user's devices, the
+// first device first, and uses up one one-time prekey of each. A user with no
+// keys has no bundles.
+func (r *E2EERepository) FetchBundles(ctx context.Context, targetUID string) ([]models.PrekeyBundle, error) {
+	tx, err := config.DB.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := tx.Query(ctx, `
+		SELECT device_id, device_number, identity_key, signed_prekey, signed_prekey_signature
+		FROM user_devices WHERE user_id = $1::uuid ORDER BY device_number`, targetUID)
+	if err != nil {
+		return nil, err
+	}
+	bundles := []models.PrekeyBundle{}
+	for rows.Next() {
+		b := models.PrekeyBundle{UserID: targetUID}
+		if err := rows.Scan(&b.DeviceID, &b.DeviceNumber, &b.IdentityKey, &b.SignedPrekey, &b.Signature); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		bundles = append(bundles, b)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	return &b, nil
+	for i := range bundles {
+		takeOneTimePrekey(ctx, tx, &bundles[i])
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return bundles, nil
 }
 
 func (r *E2EERepository) GetOTPCount(ctx context.Context, uid, deviceID string) (int, error) {
