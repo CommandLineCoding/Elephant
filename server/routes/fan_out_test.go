@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/commandlinecoding/elephant/server/config"
+	"github.com/commandlinecoding/elephant/server/repository"
 	"github.com/commandlinecoding/elephant/server/services"
 	"github.com/gorilla/websocket"
 )
@@ -611,5 +612,42 @@ func TestGroupHistoryTellsWhichDeviceSentAMessage(t *testing.T) {
 	}
 	if got["from the first device"] != 1 || got["from the third device"] != 3 {
 		t.Errorf("sender devices = %v, want 1 and 3", got)
+	}
+}
+
+func TestAGroupMessageAlsoReachesTheSendersOtherDevices(t *testing.T) {
+	multiDevice(t, true)
+	srv := httptest.NewServer(newTestRouter())
+	defer srv.Close()
+	a := twoDevices(t)
+	member := sessionUser(t)
+	memberTok := tokenFor(t, member)
+	g, err := repository.NewGroupRepository().Create(context.Background(), "Trek", a.uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = config.DB.Exec(context.Background(), "DELETE FROM groups WHERE id = $1::uuid", g.ID) })
+	if err := repository.NewGroupRepository().AddMember(context.Background(), g.ID, member); err != nil {
+		t.Fatal(err)
+	}
+	phone, tablet, other := dialDevice(t, srv, a.phone.AccessToken), dialDevice(t, srv, a.tablet.AccessToken), dialDevice(t, srv, memberTok)
+	time.Sleep(150 * time.Millisecond)
+
+	id := services.NewSessionID()
+	phone.send(t, map[string]interface{}{"type": "chat", "group_id": g.ID, "message_id": id, "content": "{\"type\":4,\"ciphertext\":\"x\"}"})
+
+	got := other.next(t, "chat")
+	if got["content"] != "{\"type\":4,\"ciphertext\":\"x\"}" || got["sender_device"] != float64(1) {
+		t.Errorf("the member got %v", got)
+	}
+	if _, isSync := got["sync"]; isSync {
+		t.Error("another member was told it was a sync copy")
+	}
+	sync := tablet.next(t, "chat")
+	if sync["sync"] != true || sync["sender_id"] != a.uid || sync["group_id"] != g.ID || sync["sender_device"] != float64(1) {
+		t.Errorf("the sender's other device got %v", sync)
+	}
+	if m, ok := phone.none("chat"); ok {
+		t.Errorf("the sending device was sent its own message: %v", m)
 	}
 }

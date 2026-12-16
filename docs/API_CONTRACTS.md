@@ -1650,7 +1650,7 @@ For group messages, `group_id` is set instead of `receiver_id`.
 
 Every chat frame carries `sender_device`: the number of the sender's [device](#14-devices-on-your-account) that sent it (1 for an account with one device). The server sets it, and a value a client sends is ignored. A reader needs it to pick the right session to decrypt with, because each device has its own. A message in the history carries it too.
 
-For an account with several devices, `content` is the copy for **this** device, and a message you sent from another device arrives with `"sync": true` (its `sender_id` is you and `receiver_id` the person you wrote to). Frames never carry other devices' copies.
+For an account with several devices, `content` is the copy for **this** device, and a message you sent from another device arrives with `"sync": true` (its `sender_id` is you and `receiver_id` the person you wrote to). Frames never carry other devices' copies. A **group** message you send reaches your other devices the same way (`"sync": true`, with the group's `group_id`, and the same ciphertext as everyone else's), so a group reads the same on each of them.
 
 #### 2. Incoming Chat Message (reply)
 
