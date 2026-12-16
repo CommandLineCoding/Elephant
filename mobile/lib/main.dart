@@ -197,11 +197,9 @@ Future<void> main(List<String> args) async {
               onDevicesChanged: (messageId, devices) =>
                   directResender.resend(messageId, devices),
               onDeviceListChanged: () {
-                // Our own devices changed: relearn them before the next send,
-                // and refresh the list if it is open.
-                unawaited(
-                  SignalService().deviceDirectory.forget(currentUserId()),
-                );
+                // Our own devices changed: relearn them (noticing one that was
+                // removed), and refresh the list if it is open.
+                unawaited(SignalService().syncOwnDevices(currentUserId()));
                 LinkedDevicesChanges.instance.changed();
                 final context = appNavigatorKey.currentContext;
                 if (context != null) {
