@@ -45,6 +45,18 @@ func HandleSendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// This route carries one ciphertext, so it can't serve an account with
+	// several devices: the message would reach only one of them.
+	if many, err := services.MultiDeviceInvolved(r.Context(), senderID, req.ReceiverID); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to send the message"})
+		return
+	} else if many {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Update Elephant to message this person", ErrorCode: "update_required"})
+		return
+	}
+
 	svc := services.NewMessageService()
 	msg, isRequest, err := svc.SendMessage(r.Context(), senderID, req.ReceiverID, req.Content, req.ReplyToMessageID)
 	if errors.Is(err, services.ErrDroppedForBlock) {

@@ -554,7 +554,8 @@ func (c *WSClient) ReadPump() {
 			continue
 		}
 		// Only call setup may use the larger limit.
-		if len(bytes) > maxMessageSize && !isCallSignal(incoming.Type) {
+		// A chat message with a copy for each device is bigger by design.
+		if len(bytes) > maxMessageSize && !isCallSignal(incoming.Type) && !(incoming.Type == "chat" && len(incoming.Copies) > 0) {
 			continue
 		}
 		if handleCallMessage(c, incoming) {
@@ -650,6 +651,19 @@ func (c *WSClient) ReadPump() {
 				continue
 			}
 
+			// A direct message to or from an account with several devices comes
+			// with one copy for each. Checked before anything is recorded: a
+			// refused message leaves no trace, and the sender can send it again.
+			var plan *copyPlan
+			if incoming.GroupID == "" {
+				var refusal *sendRefusal
+				if plan, refusal = planDirectCopies(context.Background(), listDevicesFromDB, c.UserID, c.Device, incoming); refusal != nil {
+					c.trySend(refusal.frame)
+					continue
+				}
+				incoming.Copies = nil
+			}
+
 			// A disappearing message: the sender says how long it lives, and the
 			// server works out when, so everyone agrees on the time.
 			incoming.ExpiresAt = expiryFor(incoming.ExpiresIn, incoming.Timestamp)
@@ -676,37 +690,73 @@ func (c *WSClient) ReadPump() {
 				continue
 			}
 
-			go func(msg models.WSMessage) {
-				if err := storeChat(context.Background(), msg); err != nil {
+			go func(msg models.WSMessage, plan *copyPlan) {
+				var err error
+				if plan != nil {
+					msg.Content = plan.Content
+					err = repository.StoreChatCopies(context.Background(), msg, plan.ContentDevice, plan.Others())
+				} else {
+					err = storeChat(context.Background(), msg)
+				}
+				if err != nil {
 					log.Printf("Async group/direct write failure: %v", err)
 				}
-			}(incoming)
+			}(incoming, plan)
 
-			var outboundBytes []byte
+			// encode is the frame a recipient gets, for the content it is to read.
+			var quoted *models.QuotedMessage
 			if incoming.ReplyToMessageID != "" {
 				// An encrypted original can't be previewed: the server can't read
 				// it, and the app shows the quote from its own copy.
 				if q, err := msgRepo.GetMessagePreview(context.Background(), incoming.ReplyToMessageID); err == nil && !models.IsSenderKeyEnvelope(q.Content) {
-					enriched := map[string]interface{}{
-						"type":                incoming.Type,
-						"sender_id":           incoming.SenderID,
-						"receiver_id":         incoming.ReceiverID,
-						"group_id":            incoming.GroupID,
-						"content":             incoming.Content,
-						"message_id":          incoming.MessageID,
-						"reply_to_message_id": incoming.ReplyToMessageID,
-						"timestamp":           incoming.Timestamp,
-						"quoted_message":      q,
-						"silent":              incoming.Silent,
-						"expires_at":          incoming.ExpiresAt,
-						"request":             incoming.Request,
-					}
-					outboundBytes, _ = json.Marshal(enriched)
-				} else {
-					outboundBytes, _ = json.Marshal(incoming)
+					quoted = q
 				}
-			} else {
-				outboundBytes, _ = json.Marshal(incoming)
+			}
+			encode := func(content string, sync bool) []byte {
+				m := incoming
+				m.Content, m.Sync = content, sync
+				if quoted == nil {
+					b, _ := json.Marshal(m)
+					return b
+				}
+				enriched := map[string]interface{}{
+					"type":                m.Type,
+					"sender_id":           m.SenderID,
+					"receiver_id":         m.ReceiverID,
+					"group_id":            m.GroupID,
+					"content":             m.Content,
+					"message_id":          m.MessageID,
+					"reply_to_message_id": m.ReplyToMessageID,
+					"timestamp":           m.Timestamp,
+					"quoted_message":      quoted,
+					"silent":              m.Silent,
+					"expires_at":          m.ExpiresAt,
+					"request":             m.Request,
+				}
+				if sync {
+					enriched["sync"] = true
+				}
+				b, _ := json.Marshal(enriched)
+				return b
+			}
+			outboundBytes := encode(incoming.Content, false)
+
+			if plan != nil {
+				// One frame for each device, with that device's copy only.
+				reachedAll := true
+				for _, cp := range plan.Receiver {
+					if !Hub.sendToDevice(incoming.ReceiverID, cp.Device, encode(cp.Content, false)) {
+						reachedAll = false
+					}
+				}
+				for _, cp := range plan.Sync {
+					Hub.sendToDevice(c.UserID, cp.Device, encode(cp.Content, true))
+				}
+				// A device that isn't connected is woken, as a closed app is.
+				if !reachedAll && !incoming.Request {
+					pingUsers(incoming.Silent, []string{incoming.ReceiverID})
+				}
+				continue
 			}
 
 			if incoming.GroupID != "" {
