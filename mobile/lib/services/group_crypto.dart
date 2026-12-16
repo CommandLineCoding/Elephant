@@ -28,30 +28,41 @@ class GroupCrypto {
 
   final SenderKeyStore _store;
 
-  static const int _deviceId = 1;
+  // Ids are compared in lower case, so the same person is never two keys. Each
+  // device of a person has a key of its own: two devices that shared one would
+  // each move it on, and the others couldn't read both.
+  SenderKeyName _name(String groupId, String userId, int device) =>
+      SenderKeyName(
+        groupId.toLowerCase(),
+        SignalProtocolAddress(userId.toLowerCase(), device),
+      );
 
-  // Ids are compared in lower case, so the same person is never two keys.
-  SenderKeyName _name(String groupId, String userId) => SenderKeyName(
-    groupId.toLowerCase(),
-    SignalProtocolAddress(userId.toLowerCase(), _deviceId),
-  );
+  /// Whether we already have a key of our own for [groupId]. [device] is the
+  /// number of this device (1 unless it was linked).
+  Future<bool> hasOwnKey(String groupId, String myId, {int device = 1}) async =>
+      !(await _store.loadSenderKey(_name(groupId, myId, device))).isEmpty;
 
-  /// Whether we already have a key of our own for [groupId].
-  Future<bool> hasOwnKey(String groupId, String myId) async =>
-      !(await _store.loadSenderKey(_name(groupId, myId))).isEmpty;
-
-  /// Whether we hold a key from [senderId] in [groupId], so can read what
-  /// they send.
-  Future<bool> hasKeyFrom(String groupId, String senderId) async =>
-      !(await _store.loadSenderKey(_name(groupId, senderId))).isEmpty;
+  /// Whether we hold a key from [senderId]'s device [senderDevice] in
+  /// [groupId], so can read what they send.
+  Future<bool> hasKeyFrom(
+    String groupId,
+    String senderId, {
+    int senderDevice = 1,
+  }) async => !(await _store.loadSenderKey(
+    _name(groupId, senderId, senderDevice),
+  )).isEmpty;
 
   /// Our key for [groupId] in the form to hand to a member (base64), made if
   /// we have none yet. It starts at our key's current position, so someone who
   /// gets it can read what we send from now on, not what came before.
-  Future<String> distribution(String groupId, String myId) async {
+  Future<String> distribution(
+    String groupId,
+    String myId, {
+    int device = 1,
+  }) async {
     final message = await GroupSessionBuilder(
       _store,
-    ).create(_name(groupId, myId));
+    ).create(_name(groupId, myId, device));
     return base64Encode(message.serialize());
   }
 
@@ -59,7 +70,12 @@ class GroupCrypto {
   /// already hold is left alone, because taking it again would move its
   /// position forward and lose the messages in between. Throws a
   /// [FormatException] if it isn't a key.
-  Future<void> accept(String groupId, String senderId, String encoded) async {
+  Future<void> accept(
+    String groupId,
+    String senderId,
+    String encoded, {
+    int senderDevice = 1,
+  }) async {
     final Uint8List bytes;
     try {
       bytes = base64Decode(encoded);
@@ -72,7 +88,7 @@ class GroupCrypto {
     } catch (_) {
       throw const FormatException('Not a group key');
     }
-    final name = _name(groupId, senderId);
+    final name = _name(groupId, senderId, senderDevice);
     final record = await _store.loadSenderKey(name);
     try {
       record.getSenderKeyStateById(message.id);
@@ -87,13 +103,18 @@ class GroupCrypto {
   /// [encrypt] makes a new one. Done when someone leaves or is removed: they
   /// know the old key. Messages made with the old key stay readable for those
   /// who already hold it.
-  Future<void> rotate(String groupId, String myId) =>
-      _store.storeSenderKey(_name(groupId, myId), SenderKeyRecord());
+  Future<void> rotate(String groupId, String myId, {int device = 1}) =>
+      _store.storeSenderKey(_name(groupId, myId, device), SenderKeyRecord());
 
   /// Encrypts [plaintext] for [groupId] with our key, making it if we have
   /// none, and returns the message content to send (a type-4 envelope).
-  Future<String> encrypt(String groupId, String myId, String plaintext) async {
-    final name = _name(groupId, myId);
+  Future<String> encrypt(
+    String groupId,
+    String myId,
+    String plaintext, {
+    int device = 1,
+  }) async {
+    final name = _name(groupId, myId, device);
     await GroupSessionBuilder(_store).create(name);
     final bytes = await GroupCipher(
       _store,
@@ -111,15 +132,16 @@ class GroupCrypto {
   Future<String> decrypt(
     String groupId,
     String senderId,
-    MessageEnvelope envelope,
-  ) async {
+    MessageEnvelope envelope, {
+    int senderDevice = 1,
+  }) async {
     if (!envelope.isSenderKey) {
       throw ArgumentError('Not a group message');
     }
     try {
       final bytes = await GroupCipher(
         _store,
-        _name(groupId, senderId),
+        _name(groupId, senderId, senderDevice),
       ).decrypt(base64Decode(envelope.body));
       return utf8.decode(bytes);
     } on NoSessionException {

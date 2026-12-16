@@ -114,7 +114,8 @@ Future<void> main(List<String> args) async {
     },
   );
 
-  activeChatController.onKeyMessage = groupKeys.handle;
+  activeChatController.onKeyMessage = (senderId, payload, device) =>
+      groupKeys.handle(senderId, payload, senderDevice: device);
   final groupEncryption = GroupEncryption(
     keys: groupKeys,
     ledger: PrefsGroupKeyLedger(),

@@ -363,7 +363,11 @@ class ChatEventHandler {
       if (GroupKeys.isKeyPayload(payload)) {
         final id = data['message_id']?.toString() ?? '';
         if (id.isNotEmpty) acknowledge([id]);
-        await keys.handle(senderId, payload!);
+        await keys.handle(
+          senderId,
+          payload!,
+          senderDevice: Message.fromJson(data).senderDevice,
+        );
         return;
       }
     }

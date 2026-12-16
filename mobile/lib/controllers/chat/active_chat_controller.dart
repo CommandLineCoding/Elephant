@@ -151,7 +151,12 @@ class ActiveChatController extends ChangeNotifier {
   /// Handed each group key message (or request for one) found while reading a
   /// direct chat's history, so one that arrived while the app was closed is
   /// still acted on.
-  Future<void> Function(String senderId, MessagePayload payload)? onKeyMessage;
+  Future<void> Function(
+    String senderId,
+    MessagePayload payload,
+    int senderDevice,
+  )?
+  onKeyMessage;
 
   /// Decides whether a group message is encrypted, and keeps our group key in
   /// step with the members. Without it, group messages are sent as plain text.
@@ -548,10 +553,11 @@ class ActiveChatController extends ChangeNotifier {
           senderDevice: msg.senderDevice,
         );
         // A group key found in a direct chat's history, read for the first time.
-        if (!inGroup && !_isMine(msg)) {
+        if (!inGroup &&
+            (!_isMine(msg) || await _sentFromAnotherDevice(msg, inGroup))) {
           final payload = MessagePayload.split(content).payload;
           if (payload != null && GroupKeys.isKeyPayload(payload)) {
-            await onKeyMessage?.call(msg.senderId, payload);
+            await onKeyMessage?.call(msg.senderId, payload, msg.senderDevice);
           }
         }
       }
