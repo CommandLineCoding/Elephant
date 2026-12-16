@@ -85,6 +85,7 @@ func defaultCleanupTasks() []CleanupTask {
 		{Name: "refresh_tokens", Run: repo.DeleteExpiredRefreshTokens},
 		{Name: "messages", Run: repo.DeleteExpiredMessages},
 		{Name: "statuses", Run: repo.DeleteExpiredStatuses},
+		{Name: "device_links", Run: repo.DeleteExpiredLinks},
 		{Name: "push_endpoints", Run: func(ctx context.Context, limit int) (int64, error) {
 			return repo.DeleteFailingPushEndpoints(ctx, pushFailureLimit, limit)
 		}},

@@ -46,6 +46,22 @@ func (s *AuthService) StartSession(ctx context.Context, userID, deviceName strin
 	return pairs, nil
 }
 
+// StartDeviceSession is StartSession for a device that was linked to the
+// account: its session belongs to that device.
+func (s *AuthService) StartDeviceSession(ctx context.Context, userID, deviceName string, device int) (*TokenPair, error) {
+	pairs, err := GenerateTokenPair(userID)
+	if err != nil {
+		return nil, errors.New("failed to issue tokens")
+	}
+	expiry := time.Now().Add(7 * 24 * time.Hour)
+	if err := repository.NewRefreshTokenRepository().StoreDeviceSessionToken(
+		ctx, userID, pairs.SessionID, CleanDeviceName(deviceName), HashToken(pairs.RefreshToken), expiry, device,
+	); err != nil {
+		return nil, errors.New("failed to securely record login token metrics")
+	}
+	return pairs, nil
+}
+
 func (s *AuthService) Login(ctx context.Context, username, password, deviceName string) (*models.User, *TokenPair, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
 
