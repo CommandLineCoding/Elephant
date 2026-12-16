@@ -404,3 +404,34 @@ func TestRingingIsReportedOnlyFromADeviceThatRang(t *testing.T) {
 		t.Errorf("ring arrived as %v", got)
 	}
 }
+
+func TestADeviceStillClosedIsWokenOnceMoreWhenAnotherAnswers(t *testing.T) {
+	friends(t, "md21-alice", "md21-bob")
+	pinged := withPush(t, "md21-bob")
+	alice := connect(t, "md21-alice")
+	bob1 := connectDevice(t, "md21-bob", 1)
+	offerCopies(alice, t, "md21", "md21-bob", map[int]string{1: "o1", 2: "o2"})
+	bob1.read(t, "call_offer")
+	waitFor(t, "the first ping", func() bool { return len(pinged()) == 1 })
+
+	bob1.send(t, map[string]interface{}{"type": "call_answer", "call_id": "md21", "content": "a"})
+	alice.read(t, "call_answer")
+	waitFor(t, "the ping that stops the closed device ringing", func() bool { return len(pinged()) == 2 })
+}
+
+func TestNoMorePingWhenEveryDeviceWasRung(t *testing.T) {
+	friends(t, "md22-alice", "md22-bob")
+	pinged := withPush(t, "md22-bob")
+	alice := connect(t, "md22-alice")
+	bob1 := connectDevice(t, "md22-bob", 1)
+	bob2 := connectDevice(t, "md22-bob", 2)
+	offerCopies(alice, t, "md22", "md22-bob", map[int]string{1: "o1", 2: "o2"})
+	bob1.read(t, "call_offer")
+	bob2.read(t, "call_offer")
+	bob1.send(t, map[string]interface{}{"type": "call_answer", "call_id": "md22", "content": "a"})
+	alice.read(t, "call_answer")
+	time.Sleep(150 * time.Millisecond)
+	if got := pinged(); len(got) != 0 {
+		t.Errorf("pings sent although every device was connected: %v", got)
+	}
+}

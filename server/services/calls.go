@@ -193,11 +193,17 @@ func (t *callTable) answer(cl *call, userID string, device int) bool {
 	cl.calleeDevice = device
 	cl.ringTimer.Stop()
 	others := cl.ringingExcept(device)
+	// Devices that were closed and woken by a push haven't connected: wake them
+	// once more, so they stop ringing (nothing is pending any more).
+	waiting := len(cl.offers) > 0
 	cl.offers = nil
 	t.mu.Unlock()
 
 	for _, d := range others {
 		sendCallEventToDevice(cl.callee, d, "call_hangup", cl.id, "", 0, "", reasonAnsweredElsewhere)
+	}
+	if _, wake := pushHooks(); waiting && wake != nil {
+		wake(cl.callee)
 	}
 	return true
 }
