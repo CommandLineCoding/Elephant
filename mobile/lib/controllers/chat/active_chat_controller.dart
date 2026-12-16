@@ -151,7 +151,12 @@ class ActiveChatController extends ChangeNotifier {
   /// Handed each group key message (or request for one) found while reading a
   /// direct chat's history, so one that arrived while the app was closed is
   /// still acted on.
-  Future<void> Function(String senderId, MessagePayload payload)? onKeyMessage;
+  Future<void> Function(
+    String senderId,
+    MessagePayload payload,
+    int senderDevice,
+  )?
+  onKeyMessage;
 
   /// Decides whether a group message is encrypted, and keeps our group key in
   /// step with the members. Without it, group messages are sent as plain text.
@@ -298,10 +303,11 @@ class ActiveChatController extends ChangeNotifier {
 
   bool _isMine(Message msg) => msg.isFrom(_myId);
 
-  /// A direct message we sent from another of our own devices: the server gives
-  /// this device a copy made for it, which can be read.
-  Future<bool> _sentFromAnotherDevice(Message msg, bool inGroup) async =>
-      !inGroup && msg.senderDevice != await SignalService().ownDevice.number();
+  /// A message we sent from another of our own devices. In a direct chat the
+  /// server gives this device a copy made for it, and in a group it is made with
+  /// that device's group key, which it shares with this one. Either can be read.
+  Future<bool> _sentFromAnotherDevice(Message msg) async =>
+      msg.senderDevice != await SignalService().ownDevice.number();
 
   /// Plaintext byte budget for the open chat.
   int get messageByteLimit => isCurrentChatGroup
@@ -534,7 +540,7 @@ class ActiveChatController extends ChangeNotifier {
         content = local.content;
       } else if (_isMine(msg) &&
           !(MessageEnvelope.tryParse(msg.content)?.isPlaintext ?? true) &&
-          !await _sentFromAnotherDevice(msg, inGroup)) {
+          !await _sentFromAnotherDevice(msg)) {
         // Our own DMs are encrypted for the recipient and can't be read back.
         // (One sent from another of our devices comes with a copy for this one.)
         content = localIsReadable
@@ -548,10 +554,10 @@ class ActiveChatController extends ChangeNotifier {
           senderDevice: msg.senderDevice,
         );
         // A group key found in a direct chat's history, read for the first time.
-        if (!inGroup && !_isMine(msg)) {
+        if (!inGroup && (!_isMine(msg) || await _sentFromAnotherDevice(msg))) {
           final payload = MessagePayload.split(content).payload;
           if (payload != null && GroupKeys.isKeyPayload(payload)) {
-            await onKeyMessage?.call(msg.senderId, payload);
+            await onKeyMessage?.call(msg.senderId, payload, msg.senderDevice);
           }
         }
       }

@@ -422,7 +422,20 @@ class SignalService {
     String text,
   ) async {
     await initStore();
-    if (targetId.toLowerCase() == myId.toLowerCase()) return null;
+    if (targetId.toLowerCase() == myId.toLowerCase()) {
+      // To ourselves: a copy for each of our other devices, as the server
+      // takes a note to yourself.
+      final others = await _otherOwnDevices(myId);
+      if (others.isEmpty) return null;
+      return DirectPayload.fanOut([
+        for (final device in others)
+          {
+            'user_id': myId,
+            'device': device,
+            'content': await encryptDirect(myId, text, device: device),
+          },
+      ]);
+    }
     final theirs = await establishSessions(targetId);
     if (theirs.isEmpty) return null;
     final mine = await _otherOwnDevices(myId);
@@ -553,7 +566,7 @@ class SignalService {
     if (envelope == null) return content;
     if (envelope.isPlaintext) return envelope.body;
     if (envelope.isSenderKey) {
-      return _decodeGroup(groupId, senderId, envelope);
+      return _decodeGroup(groupId, senderId, senderDevice, envelope);
     }
 
     try {
@@ -600,6 +613,7 @@ class SignalService {
   Future<String> _decodeGroup(
     String? groupId,
     String senderId,
+    int senderDevice,
     MessageEnvelope envelope,
   ) async {
     if (groupId == null) {
@@ -607,7 +621,12 @@ class SignalService {
     }
     try {
       return await _serial(
-        () async => (await _group()).decrypt(groupId, senderId, envelope),
+        () async => (await _group()).decrypt(
+          groupId,
+          senderId,
+          envelope,
+          senderDevice: senderDevice,
+        ),
       );
     } on GroupKeyMissing {
       onGroupKeyMissing?.call(groupId, senderId);
@@ -620,25 +639,61 @@ class SignalService {
 
   /// Encrypts [plaintext] for the group with our key, making it if we have none.
   Future<String> encryptGroup(String groupId, String myId, String plaintext) =>
-      _serial(() async => (await _group()).encrypt(groupId, myId, plaintext));
+      _serial(() async {
+        final device = await ownDevice.number();
+        return (await _group()).encrypt(
+          groupId,
+          myId,
+          plaintext,
+          device: device,
+        );
+      });
 
-  /// Our key for the group (base64), to hand to a member.
+  /// Our key for the group (base64), to hand to a member. Each of our devices
+  /// has a key of its own.
   Future<String> groupKeyDistribution(String groupId, String myId) =>
-      _serial(() async => (await _group()).distribution(groupId, myId));
+      _serial(() async {
+        final device = await ownDevice.number();
+        return (await _group()).distribution(groupId, myId, device: device);
+      });
 
-  /// Keeps the key [senderId] handed us for the group.
-  Future<void> acceptGroupKey(String groupId, String senderId, String key) =>
-      _serial(() async => (await _group()).accept(groupId, senderId, key));
+  /// Keeps the key [senderId]'s device [senderDevice] handed us for the group.
+  Future<void> acceptGroupKey(
+    String groupId,
+    String senderId,
+    String key, {
+    int senderDevice = 1,
+  }) => _serial(
+    () async => (await _group()).accept(
+      groupId,
+      senderId,
+      key,
+      senderDevice: senderDevice,
+    ),
+  );
 
-  Future<bool> hasGroupKeyFrom(String groupId, String senderId) =>
-      _serial(() async => (await _group()).hasKeyFrom(groupId, senderId));
+  Future<bool> hasGroupKeyFrom(
+    String groupId,
+    String senderId, {
+    int senderDevice = 1,
+  }) => _serial(
+    () async => (await _group()).hasKeyFrom(
+      groupId,
+      senderId,
+      senderDevice: senderDevice,
+    ),
+  );
 
-  Future<bool> hasOwnGroupKey(String groupId, String myId) =>
-      _serial(() async => (await _group()).hasOwnKey(groupId, myId));
+  Future<bool> hasOwnGroupKey(String groupId, String myId) => _serial(() async {
+    final device = await ownDevice.number();
+    return (await _group()).hasOwnKey(groupId, myId, device: device);
+  });
 
   /// Throws our key for the group away, so the next one is new.
-  Future<void> rotateGroupKey(String groupId, String myId) =>
-      _serial(() async => (await _group()).rotate(groupId, myId));
+  Future<void> rotateGroupKey(String groupId, String myId) => _serial(() async {
+    final device = await ownDevice.number();
+    return (await _group()).rotate(groupId, myId, device: device);
+  });
 
   Future<String> _decrypt(
     String senderId,

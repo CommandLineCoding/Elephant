@@ -12,9 +12,10 @@ GroupKeys createGroupKeys({
 }) {
   final keys = GroupKeys(
     crypto: SignalGroupKeyCrypto(myId),
-    sendDirect: _sendSilentDirect,
+    sendDirect: (userId, text) => _sendSilentDirect(myId(), userId, text),
     membersOf: _membersOf,
     myId: myId,
+    myDevice: SignalService().ownDevice.number,
     onKeyAccepted: onKeyAccepted,
     catchUp: catchUp,
   );
@@ -35,12 +36,28 @@ class SignalGroupKeyCrypto implements GroupKeyCrypto {
       SignalService().groupKeyDistribution(groupId, _myId());
 
   @override
-  Future<void> accept(String groupId, String senderId, String key) =>
-      SignalService().acceptGroupKey(groupId, senderId, key);
+  Future<void> accept(
+    String groupId,
+    String senderId,
+    String key, {
+    int senderDevice = 1,
+  }) => SignalService().acceptGroupKey(
+    groupId,
+    senderId,
+    key,
+    senderDevice: senderDevice,
+  );
 
   @override
-  Future<bool> hasKeyFrom(String groupId, String senderId) =>
-      SignalService().hasGroupKeyFrom(groupId, senderId);
+  Future<bool> hasKeyFrom(
+    String groupId,
+    String senderId, {
+    int senderDevice = 1,
+  }) => SignalService().hasGroupKeyFrom(
+    groupId,
+    senderId,
+    senderDevice: senderDevice,
+  );
 
   @override
   Future<bool> hasOwnKey(String groupId) =>
@@ -57,14 +74,17 @@ const _uuid = Uuid();
 /// enough not to pile up.
 const _keyMessageLife = Duration(days: 28);
 
-Future<bool> _sendSilentDirect(String userId, String text) async {
-  if (!await SignalService().establishSessionIfNeeded(userId)) return false;
-  final content = await SignalService().encryptDirect(userId, text);
+/// Sends [text] to [userId] as a silent message, for every device of theirs
+/// and every other device of ours. To ourselves, it goes to our other devices.
+Future<bool> _sendSilentDirect(String myId, String userId, String text) async {
+  final payload = await SignalService().prepareDirect(myId, userId, text);
+  if (payload == null) return false;
   return WebSocketService().emit(
     WebSocketService.chatFrame(
       messageId: _uuid.v4(),
       receiverId: userId,
-      content: content,
+      content: payload.content,
+      copies: payload.copies,
       silent: true,
       expiresIn: _keyMessageLife,
     ),

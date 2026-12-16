@@ -17,10 +17,19 @@ abstract class GroupKeyCrypto {
   /// Our key for the group (base64), made if we have none.
   Future<String> distribution(String groupId);
 
-  /// Keeps the key [senderId] handed us.
-  Future<void> accept(String groupId, String senderId, String key);
+  /// Keeps the key [senderId]'s device [senderDevice] handed us.
+  Future<void> accept(
+    String groupId,
+    String senderId,
+    String key, {
+    int senderDevice = 1,
+  });
 
-  Future<bool> hasKeyFrom(String groupId, String senderId);
+  Future<bool> hasKeyFrom(
+    String groupId,
+    String senderId, {
+    int senderDevice = 1,
+  });
 
   /// Whether we already have a key of our own for the group.
   Future<bool> hasOwnKey(String groupId);
@@ -39,6 +48,7 @@ class GroupKeys {
     required this.sendDirect,
     required this.membersOf,
     required this.myId,
+    this.myDevice,
     this.onKeyAccepted,
     this.catchUp,
     DateTime Function()? clock,
@@ -54,6 +64,10 @@ class GroupKeys {
   final Future<List<GroupMemberInfo>> Function(String groupId) membersOf;
 
   final String Function() myId;
+
+  /// The number of this device. Keys from our own account's other devices are
+  /// kept, ours are not. Without it, this is the first and only device.
+  final Future<int> Function()? myDevice;
 
   /// Told when a key arrives, so a chat showing "waiting for the key" can
   /// read again.
@@ -84,14 +98,18 @@ class GroupKeys {
   /// Hands our key for [groupId] to each of [userIds]. Someone who can't be
   /// reached is skipped, and they can ask for it later. Returns who it was
   /// sent to.
+  ///
+  /// [toOwnDevices] sends it to our own other devices (we are in [userIds]),
+  /// which is how a device we linked later gets this device's key.
   Future<List<String>> shareWith(
     String groupId,
-    Iterable<String> userIds,
-  ) async {
+    Iterable<String> userIds, {
+    bool toOwnDevices = false,
+  }) async {
     final me = _id(myId());
     final targets = {
       for (final u in userIds)
-        if (_id(u) != me) _id(u),
+        if (_id(u) != me || toOwnDevices) _id(u),
     };
     if (targets.isEmpty) return [];
     final key = await crypto.distribution(groupId);
@@ -149,12 +167,21 @@ class GroupKeys {
     }
   }
 
-  /// Handles a key message from [senderId]. It is only acted on if they are in
-  /// that group; a request is answered at most once in a while.
-  Future<void> handle(String senderId, MessagePayload payload) async {
+  /// Handles a key message from [senderId]'s device [senderDevice]. It is only
+  /// acted on if they are in that group; a request is answered at most once in
+  /// a while. One from another of our own devices is a person's own, and is
+  /// handled like anyone's.
+  Future<void> handle(
+    String senderId,
+    MessagePayload payload, {
+    int senderDevice = 1,
+  }) async {
     final groupId = payload.field<String>('group');
     if (groupId == null || groupId.isEmpty || groupId.length > 64) return;
-    if (_id(senderId) == _id(myId())) return;
+    final mine = _id(senderId) == _id(myId());
+    if (mine && senderDevice == await (myDevice?.call() ?? Future.value(1))) {
+      return; // this very device
+    }
 
     final List<GroupMemberInfo> members;
     try {
@@ -170,7 +197,7 @@ class GroupKeys {
       final key = payload.field<String>('skdm');
       if (key == null || key.isEmpty || key.length > 2048) return;
       try {
-        await crypto.accept(groupId, senderId, key);
+        await crypto.accept(groupId, senderId, key, senderDevice: senderDevice);
       } catch (e) {
         debugPrint("Group key from $senderId refused: $e");
         return;
@@ -184,7 +211,7 @@ class GroupKeys {
       final now = _clock();
       if (last != null && now.difference(last) < cooldown) return;
       _lastAnswered[key] = now;
-      await shareWith(groupId, [senderId]);
+      await shareWith(groupId, [senderId], toOwnDevices: mine);
     }
   }
 }

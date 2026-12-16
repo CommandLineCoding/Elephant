@@ -15,9 +15,11 @@ class _Crypto implements GroupKeyCrypto {
   @override
   Future<String> distribution(String g) => crypto.distribution(g, me);
   @override
-  Future<void> accept(String g, String s, String k) => crypto.accept(g, s, k);
+  Future<void> accept(String g, String s, String k, {int senderDevice = 1}) =>
+      crypto.accept(g, s, k, senderDevice: senderDevice);
   @override
-  Future<bool> hasKeyFrom(String g, String s) => crypto.hasKeyFrom(g, s);
+  Future<bool> hasKeyFrom(String g, String s, {int senderDevice = 1}) =>
+      crypto.hasKeyFrom(g, s, senderDevice: senderDevice);
   @override
   Future<bool> hasOwnKey(String g) => crypto.hasOwnKey(g, me);
   @override

@@ -277,14 +277,18 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
     );
   }
 
+  /// What a group key is saved under: the group and the sender's device. The
+  /// first device keeps the name alone, as keys saved before devices were.
+  static String _senderKey(SenderKeyName name) =>
+      '${name.groupId}::${storeKeyFor(name.sender.getName(), name.sender.getDeviceId())}';
+
   @override
   Future<void> storeSenderKey(
     SenderKeyName senderKeyName,
     SenderKeyRecord record,
   ) async {
     final db = await DatabaseHelper.instance.database;
-    final keyNameStr =
-        "${senderKeyName.groupId}::${senderKeyName.sender.getName()}";
+    final keyNameStr = _senderKey(senderKeyName);
 
     await db.insert('signal_sender_keys', {
       'sender_key_name': keyNameStr,
@@ -295,8 +299,7 @@ class SQLiteSignalStore implements SignalProtocolStore, SenderKeyStore {
   @override
   Future<SenderKeyRecord> loadSenderKey(SenderKeyName senderKeyName) async {
     final db = await DatabaseHelper.instance.database;
-    final keyNameStr =
-        "${senderKeyName.groupId}::${senderKeyName.sender.getName()}";
+    final keyNameStr = _senderKey(senderKeyName);
 
     final res = await db.query(
       'signal_sender_keys',

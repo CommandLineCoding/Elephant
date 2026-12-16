@@ -13,6 +13,9 @@ class FakeSignalDb implements Database {
 
   bool _matches(Map<String, Object?> row, String? where, List<Object?>? args) {
     if (where == null) return true;
+    if (where == 'sender_key_name = ?') {
+      return row['sender_key_name'] == args![0];
+    }
     final address = row['address'] as String;
     switch (where) {
       case 'address = ?':
@@ -50,7 +53,11 @@ class FakeSignalDb implements Database {
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
     final rows = _rows(table);
-    rows.removeWhere((r) => r['address'] == values['address']);
+    rows.removeWhere(
+      (r) =>
+          r['address'] == values['address'] &&
+          r['sender_key_name'] == values['sender_key_name'],
+    );
     rows.add(Map.of(values));
     return rows.length;
   }
@@ -177,6 +184,60 @@ void main() {
         expect(sessionKeys()..sort(), ['uu', 'v/2']);
       },
     );
+  });
+
+  group('group keys', () {
+    SenderKeyName named(String group, String user, int device) =>
+        SenderKeyName(group, SignalProtocolAddress(user, device));
+
+    List<String> keyNames() => [
+      for (final r in db.tables['signal_sender_keys'] ?? [])
+        r['sender_key_name'] as String,
+    ];
+
+    test(
+      'of the first device are saved under the group and name, as before',
+      () async {
+        await GroupSessionBuilder(store).create(named('g1', 'alice', 1));
+        expect(keyNames(), ['g1::alice']);
+      },
+    );
+
+    test('of other devices are saved with the device', () async {
+      await GroupSessionBuilder(store).create(named('g1', 'alice', 2));
+      expect(keyNames(), ['g1::alice/2']);
+    });
+
+    test('of a person\'s devices are separate', () async {
+      await GroupSessionBuilder(store).create(named('g1', 'alice', 1));
+      expect(
+        (await store.loadSenderKey(named('g1', 'alice', 1))).isEmpty,
+        isFalse,
+      );
+      expect(
+        (await store.loadSenderKey(named('g1', 'alice', 2))).isEmpty,
+        isTrue,
+      );
+
+      await GroupSessionBuilder(store).create(named('g1', 'alice', 2));
+      expect(keyNames()..sort(), ['g1::alice', 'g1::alice/2']);
+      expect(
+        (await store.loadSenderKey(named('g1', 'alice', 2))).isEmpty,
+        isFalse,
+      );
+    });
+
+    test('of different groups and people never clash', () async {
+      await GroupSessionBuilder(store).create(named('g1', 'alice', 2));
+      expect(
+        (await store.loadSenderKey(named('g2', 'alice', 2))).isEmpty,
+        isTrue,
+      );
+      expect(
+        (await store.loadSenderKey(named('g1', 'bob', 2))).isEmpty,
+        isTrue,
+      );
+    });
   });
 
   group('identities', () {
