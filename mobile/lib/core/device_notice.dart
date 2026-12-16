@@ -1,5 +1,9 @@
 import 'message_payload.dart';
 
+/// Ids of the notices made on this phone start with this: the server has no
+/// row for them, so a reload of the chat's history must not drop them.
+const String localNoticePrefix = 'notice-';
+
 /// A line in a chat saying a contact added a device: "Asha added a device".
 /// It is made on this phone when it learns of the new device, and is never
 /// sent to anyone, so the other person's chat is not touched.
@@ -59,6 +63,8 @@ List<int>? devicesAdded(List<int>? before, List<int> after) {
   ]..sort();
   return (
     verified: serverVerified && unverified.isEmpty,
-    unverified: unverified,
+    // "Added since you last checked" only means something for a contact the
+    // person did check.
+    unverified: serverVerified ? unverified : const [],
   );
 }

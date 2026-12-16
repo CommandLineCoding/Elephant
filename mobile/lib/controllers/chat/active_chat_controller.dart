@@ -1,3 +1,4 @@
+import '../../core/device_notice.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart' show Response;
@@ -120,9 +121,10 @@ class ActiveChatController extends ChangeNotifier {
       !isCurrentChatGroup ||
       (_groupAdmins?.contains(_myId.trim().toLowerCase()) ?? false);
 
-  /// What the message list shows: [activeChat] without the actions.
+  /// What the message list shows: [activeChat] without the actions and the
+  /// silent messages that can't be read.
   List<Message> get visibleChat =>
-      _visibleChat ??= _activeChat.where((m) => !m.isAction).toList();
+      _visibleChat ??= _activeChat.where((m) => !m.isHidden).toList();
 
   void refreshUI() => notifyListeners();
 
@@ -569,6 +571,9 @@ class ActiveChatController extends ChangeNotifier {
     return result;
   }
 
+  @visibleForTesting
+  void mergeLatestPage(List<Message> page) => _mergeLatestPage(page);
+
   /// Replaces the newest window with [page] while keeping older loaded
   /// messages and unsent ones.
   void _mergeLatestPage(List<Message> page) {
@@ -586,7 +591,17 @@ class ActiveChatController extends ChangeNotifier {
       (m) => m.isPending || m.createdAt.isAfter(newestInPage),
     );
 
-    activeChat = _withResolvedQuotes([...older, ...page, ...newer]);
+    final merged = [...older, ...page, ...newer];
+    // Lines made on this phone (a contact added a device) aren't in the
+    // server's page, wherever they fall in it: put each back in its place.
+    for (final note in outside.where(
+      (m) => m.id.startsWith(localNoticePrefix),
+    )) {
+      if (merged.contains(note)) continue;
+      final at = merged.indexWhere((m) => m.createdAt.isAfter(note.createdAt));
+      merged.insert(at < 0 ? merged.length : at, note);
+    }
+    activeChat = _withResolvedQuotes(merged);
   }
 
   Future<void> _cache(String chatId, List<Message> messages) async {
@@ -894,7 +909,7 @@ class ActiveChatController extends ChangeNotifier {
   /// "Asha added a device". It is kept with the chat's messages.
   Future<void> addNotice(String chatId, String content) async {
     final notice = Message(
-      id: 'notice-${_uuid.v4()}',
+      id: '$localNoticePrefix${_uuid.v4()}',
       senderId: 'system',
       receiverId: chatId,
       content: content,
