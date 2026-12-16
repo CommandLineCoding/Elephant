@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile/models/linked_device.dart';
 import 'package:mobile/core/device_notice.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/services/group_crypto.dart';
@@ -69,6 +70,10 @@ class SignalService {
   /// Told when a contact turns out to have a device we hadn't heard of (not our
   /// own account's: that one is told another way), with its number(s).
   void Function(String userId, List<int> added)? onContactDevicesAdded;
+
+  /// Told when one of our own account's devices has been removed: it held the
+  /// group keys we gave out, so they have to be changed.
+  void Function(List<int> removed)? onOwnDevicesRemoved;
 
   late SQLiteSignalStore _store;
   bool _isInitialized = false;
@@ -341,6 +346,10 @@ class SignalService {
       if (except == null && added != null && added.isNotEmpty) {
         onContactDevicesAdded?.call(remoteUserId, added);
       }
+      final removed = devicesRemoved(before, numbers);
+      if (except != null && removed != null && removed.isNotEmpty) {
+        onOwnDevicesRemoved?.call(removed);
+      }
       return numbers;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
@@ -493,6 +502,25 @@ class SignalService {
   /// The server said which devices [lists] (user ID to device numbers) have
   /// now, because a message was sent to a list that was out of date. Learns
   /// them and sets up a session with each device that is new.
+  /// Learns the devices on our own account from the server, and sets up what
+  /// changed: a device that was added gets a session, and one that was removed
+  /// is noticed (see [onOwnDevicesRemoved]). The list we kept is left in place
+  /// until then, which is how a removal is told from a list we never had.
+  Future<void> syncOwnDevices(String myId) async {
+    try {
+      final res = await _api.getLinkedDevices();
+      final numbers = <int>[
+        for (final entry in ApiService.dataList(res.data))
+          if (LinkedDevice.fromJson(entry) case final device?) device.number,
+      ];
+      if (numbers.isEmpty) return;
+      await syncDevices({myId: numbers}, myId);
+    } catch (e) {
+      // The next send finds out: the server says when the list is out of date.
+      debugPrint("E2EE: couldn't load our own devices: $e");
+    }
+  }
+
   Future<void> syncDevices(Map<String, List<int>> lists, String myId) async {
     final mine = await ownDevice.number();
     for (final entry in lists.entries) {

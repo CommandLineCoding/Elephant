@@ -94,6 +94,22 @@ void main() {
     });
   });
 
+  group('which devices were removed', () {
+    test('are the ones no longer listed, lowest first', () {
+      expect(devicesRemoved([1, 2, 3], [1]), [2, 3]);
+      expect(devicesRemoved([3, 2, 1], [2]), [1, 3]);
+    });
+
+    test('are none when the list only grew', () {
+      expect(devicesRemoved([1], [1, 2]), isEmpty);
+      expect(devicesRemoved([1, 2], [1, 2]), isEmpty);
+    });
+
+    test('are unknown when there was no list before', () {
+      expect(devicesRemoved(null, [1]), isNull);
+    });
+  });
+
   group('whether a contact counts as verified', () {
     test('when every device was checked', () {
       final r = verificationOf(
