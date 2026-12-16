@@ -36,25 +36,59 @@ CallController createCallController(InboxController inbox) {
     send: WebSocketService().emit,
     encrypt: _encrypt,
     decrypt: decryptCallSignal,
+    sealOffer: _sealOffer,
     iceServers: ApiService().iceServers,
     nameOf: (id) => _nameOf(inbox, id),
   );
 }
 
-Future<String> _encrypt(String peerId, String text) async {
+/// Encrypts for one of the contact's devices (their first, if none is named).
+Future<String> _encrypt(String peerId, String text, {int? device}) async {
   if (!await SignalService().establishSessionIfNeeded(peerId)) {
     throw StateError("Couldn't reach this contact's encryption keys");
   }
-  return SignalService().encryptDirect(peerId, text);
+  return SignalService().encryptDirect(peerId, text, device: device);
 }
 
-/// Decrypts call setup from [peerId]. Only a Signal message is accepted:
+/// Seals the offer for every device the contact has, so each rings with an
+/// offer it can read. A person with one device, their first, gets it as before.
+Future<OfferSeal> _sealOffer(String peerId, String text) async {
+  final devices = await SignalService().establishSessions(peerId);
+  if (devices.isEmpty) {
+    throw StateError("Couldn't reach this contact's encryption keys");
+  }
+  if (devices.length == 1 && devices.first == 1) {
+    return OfferSeal.single(await SignalService().encryptDirect(peerId, text));
+  }
+  return OfferSeal.copies([
+    for (final device in devices)
+      {
+        'user_id': peerId,
+        'device': device,
+        'content': await SignalService().encryptDirect(
+          peerId,
+          text,
+          device: device,
+        ),
+      },
+  ]);
+}
+
+/// Decrypts call setup from one of [peerId]'s devices. Only a Signal message is accepted:
 /// anything sent in the clear could have come from the server, which must
 /// not be able to set up (and so listen in on) a call.
-Future<String?> decryptCallSignal(String peerId, String content) async {
+Future<String?> decryptCallSignal(
+  String peerId,
+  String content, {
+  int device = 1,
+}) async {
   final envelope = MessageEnvelope.tryParse(content);
   if (envelope == null || envelope.isPlaintext) return null;
-  final text = await SignalService().decodeIncoming(peerId, content);
+  final text = await SignalService().decodeIncoming(
+    peerId,
+    content,
+    senderDevice: device,
+  );
   return MessageEnvelope.isUnreadable(text) ? null : text;
 }
 
