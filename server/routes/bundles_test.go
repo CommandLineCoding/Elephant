@@ -41,7 +41,7 @@ func TestBundlesAreListedForEachDevice(t *testing.T) {
 	for i, want := range []struct {
 		number int
 		device string
-	}{{1, "main"}, {2, "tablet"}} {
+	}{{1, "main"}, {2, "d2"}} {
 		b := bundles[i]
 		if b.DeviceNumber != want.number || b.DeviceID != want.device || b.UserID != a.uid {
 			t.Errorf("bundle %d = %+v", i, b)
@@ -95,8 +95,8 @@ func TestTheSingleBundleEndpointKeepsItsShape(t *testing.T) {
 		device string
 		number int
 	}{
-		"/api/e2ee/bundle/" + a.uid:                       {"main", 1},
-		"/api/e2ee/bundle/" + a.uid + "?device_id=tablet": {"tablet", 2},
+		"/api/e2ee/bundle/" + a.uid:                   {"main", 1},
+		"/api/e2ee/bundle/" + a.uid + "?device_id=d2": {"d2", 2},
 	} {
 		code, resp := callSessions(t, "GET", path, reader.AccessToken)
 		if code != http.StatusOK {

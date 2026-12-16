@@ -106,7 +106,7 @@ func TestTheMemberListSaysWhoCanTakePartInEncryptedGroups(t *testing.T) {
 	}
 
 	// With a second device that doesn't support it, they don't count.
-	uploadKeys(t, member, "tablet")
+	addSecondDevice(t, member)
 	supporting = 0
 	for _, ok := range membersOf(t, admin, g.ID) {
 		if ok {
@@ -149,7 +149,7 @@ func TestAMemberWithOneUnsupportingDeviceIsRefusedWhenRequired(t *testing.T) {
 	newcomer := sessionUser(t)
 	tok := tokenFor(t, newcomer)
 	supportsGroupE2EE(t, tok)
-	uploadKeys(t, tok, "tablet") // a second device that hasn't said it supports it
+	addSecondDevice(t, tok) // a second device that hasn't said it supports it
 
 	requireGroupE2EE(t, true)
 	code, resp := callJSON(t, "POST", "/api/groups/"+g.ID+"/members", admin, map[string]interface{}{"user_id": newcomer})

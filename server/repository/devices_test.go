@@ -20,7 +20,7 @@ func countRows(t *testing.T, query string, args ...any) int {
 func TestResettingOneDevicesKeysLeavesTheOthers(t *testing.T) {
 	alice, bob := contactTestUser(t, "rk-a"), contactTestUser(t, "rk-b")
 	uploadDevice(t, alice, MainDevice, "k1")
-	uploadDevice(t, alice, "tablet", "k2")
+	uploadDevice(t, alice, "d2", "k2")
 	id := sendMsg(t, bob, alice, "hi", time.Now())
 	for _, device := range []int{1, 2} {
 		if _, err := config.DB.Exec(context.Background(), `
@@ -34,7 +34,7 @@ func TestResettingOneDevicesKeysLeavesTheOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, found := deviceNumber(t, alice, "tablet"); found {
+	if _, found := deviceNumber(t, alice, "d2"); found {
 		t.Error("the reset device's keys are still there")
 	}
 	if _, found := deviceNumber(t, alice, MainDevice); !found {

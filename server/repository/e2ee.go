@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 
 	"github.com/commandlinecoding/elephant/server/config"
 	"github.com/commandlinecoding/elephant/server/models"
@@ -12,6 +14,32 @@ import (
 // MainDevice is the id of the one device every account has had so far. It is
 // device number 1.
 const MainDevice = "main"
+
+// ErrBadDeviceID means a device id isn't one this account can have: either it
+// isn't "main" or "d<number>", or the number was never handed out.
+var ErrBadDeviceID = errors.New("not a device of this account")
+
+// DeviceIDFor is the id of the device with this number: "main" for the first
+// and "d<number>" for the others.
+func DeviceIDFor(number int) string {
+	if number <= 1 {
+		return MainDevice
+	}
+	return "d" + strconv.Itoa(number)
+}
+
+// DeviceNumberOf is the number of the device with this id, and false if the id
+// isn't one DeviceIDFor makes.
+func DeviceNumberOf(id string) (int, bool) {
+	if id == MainDevice {
+		return 1, true
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(id, "d"))
+	if !strings.HasPrefix(id, "d") || err != nil || n < 2 || n > 255 || DeviceIDFor(n) != id {
+		return 0, false
+	}
+	return n, true
+}
 
 type E2EERepository struct{}
 
@@ -30,14 +58,20 @@ func (r *E2EERepository) SaveDeviceKeys(ctx context.Context, uid string, req mod
 	checkQuery := `SELECT identity_key FROM user_devices WHERE user_id = $1::uuid AND device_id = $2;`
 	known := tx.QueryRow(ctx, checkQuery, uid, req.DeviceID).Scan(&existingKey) == nil
 
-	// A device that isn't known yet gets its number: the first device is 1,
-	// any other takes the next one the account hasn't used.
-	number := 1
-	if !known && req.DeviceID != MainDevice {
-		if err := tx.QueryRow(ctx, `
-			UPDATE users SET next_device_number = next_device_number + 1
-			WHERE id = $1::uuid RETURNING next_device_number - 1`, uid).Scan(&number); err != nil {
+	// A device's number is in its id. A device other than the first can only
+	// have a number the account has been given (when a device was approved), so
+	// keys can't be uploaded for a device that was never linked.
+	number, ok := DeviceNumberOf(req.DeviceID)
+	if !ok {
+		return ErrBadDeviceID
+	}
+	if !known && number > 1 {
+		var issued bool
+		if err := tx.QueryRow(ctx, `SELECT next_device_number > $2 FROM users WHERE id = $1::uuid`, uid, number).Scan(&issued); err != nil {
 			return err
+		}
+		if !issued {
+			return ErrBadDeviceID
 		}
 	}
 
