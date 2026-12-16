@@ -42,6 +42,11 @@ class ChatEventHandler {
   /// can't be yet. Given the message's id and the server's words.
   final void Function(String messageId, String reason)? onUpdateRequired;
 
+  /// The server says a message we sent was encrypted for devices that are out
+  /// of date. Given the message's id and the devices each person has now.
+  final Future<void> Function(String messageId, Map<String, List<int>> devices)?
+  onDevicesChanged;
+
   ChatEventHandler({
     required this.inboxController,
     required this.activeChatController,
@@ -51,12 +56,15 @@ class ChatEventHandler {
     this.groupKeys,
     this.groupEncryption,
     this.onUpdateRequired,
+    this.onDevicesChanged,
     void Function(List<String> messageIds)? acknowledge,
   }) {
     this.acknowledge = acknowledge ?? _ws.sendDelivered;
   }
 
   String get currentUserId => currentUserIdProvider();
+
+  String get _myId => currentUserId.trim().toLowerCase();
 
   /// The server sends `""` instead of omitting unused IDs in some events.
   static String? _id(dynamic value) {
@@ -157,8 +165,37 @@ class ChatEventHandler {
         if (data['error_code'] == 'update_required') {
           final id = data['message_id']?.toString() ?? '';
           onUpdateRequired?.call(id, data['error']?.toString() ?? '');
+        } else if (data['error_code'] == 'devices_changed') {
+          final id = data['message_id']?.toString() ?? '';
+          final devices = _deviceLists(data['devices']);
+          if (id.isNotEmpty && devices.isNotEmpty) {
+            unawaited(_resend(id, devices));
+          }
         }
         break;
+    }
+  }
+
+  /// The `devices` of an error frame: user ID to the device numbers they have.
+  static Map<String, List<int>> _deviceLists(Object? raw) {
+    if (raw is! Map) return {};
+    final out = <String, List<int>>{};
+    for (final entry in raw.entries) {
+      final list = entry.value;
+      if (list is! List) continue;
+      out[entry.key.toString()] = [
+        for (final n in list)
+          if (n is num) n.toInt(),
+      ];
+    }
+    return out;
+  }
+
+  Future<void> _resend(String id, Map<String, List<int>> devices) async {
+    try {
+      await onDevicesChanged?.call(id, devices);
+    } catch (e) {
+      debugPrint("Couldn't send a message again after devices changed: $e");
     }
   }
 
@@ -300,6 +337,9 @@ class ChatEventHandler {
     final senderId = data['sender_id']?.toString() ?? '';
     if (chatId == null || senderId.isEmpty) return;
 
+    // A message we sent from another of our own devices, made for this one.
+    final isSync = data['sync'] == true && _id(senderId) == _myId;
+
     final rawContent = data['content']?.toString() ?? '';
     final content = await SignalService().decodeIncoming(
       senderId,
@@ -322,12 +362,14 @@ class ChatEventHandler {
     }
 
     final isOpen = _isOpen(chatId);
+    // Our own message isn't read by us: its tick is the other person's.
     var message = Message.fromJson(
       data,
-    ).copyWith(content: content, isRead: isOpen);
+    ).copyWith(content: content, isRead: isSync ? false : isOpen);
 
-    // A direct message reached this phone: say so, for the sender's tick.
-    if (_id(data['group_id']) == null && message.id.isNotEmpty) {
+    // A direct message reached this phone: say so, for the sender's tick. Not
+    // one we sent ourselves from another device.
+    if (!isSync && _id(data['group_id']) == null && message.id.isNotEmpty) {
       acknowledge([message.id]);
     }
 
@@ -353,10 +395,14 @@ class ChatEventHandler {
     if (isOpen) {
       activeChatController.receiveIncoming(message);
       final isGroup = activeChatController.isCurrentChatGroup;
-      _ws.sendReadReceipt(
-        receiverId: isGroup ? null : senderId,
-        groupId: isGroup ? chatId : null,
-      );
+      if (isSync) {
+        // Nothing to tell anyone: we wrote it.
+      } else {
+        _ws.sendReadReceipt(
+          receiverId: isGroup ? null : senderId,
+          groupId: isGroup ? chatId : null,
+        );
+      }
     }
 
     inboxController.updateLocalInboxState(
@@ -365,10 +411,10 @@ class ChatEventHandler {
           ? '🔒 Encrypted message'
           : message.summary,
       message.createdAt,
-      !isOpen,
+      !isOpen && !isSync,
       senderId: senderId,
       syncStatus: 'synced',
-      isRead: isOpen,
+      isRead: isSync ? false : isOpen,
       mentionsMe:
           _id(data['group_id']) != null &&
           mentionsUser(message.text, currentUserId),

@@ -24,6 +24,23 @@ class VerificationInfo {
   });
 }
 
+/// A direct message ready to send: one ciphertext when it is for one device,
+/// or one for each device of the person and of our own other devices.
+class DirectPayload {
+  /// The ciphertext, when only one device is to read it.
+  final String? content;
+
+  /// One entry per device (`user_id`, `device`, `content`) for the several-
+  /// device case; null otherwise.
+  final List<Map<String, Object>>? copies;
+
+  const DirectPayload.single(String this.content) : copies = null;
+  const DirectPayload.fanOut(List<Map<String, Object>> this.copies)
+    : content = null;
+
+  bool get isFanOut => copies != null;
+}
+
 /// Client side of the Signal Protocol. The server (`/api/e2ee/*`) only stores
 /// public keys; every private key stays in the local encrypted database.
 class SignalService {
@@ -245,7 +262,10 @@ class SignalService {
   /// Asks the server for the person's devices and sets up a session with each
   /// one we don't have. Asking uses up one one-time prekey of each device, so
   /// this is only done when the list is unknown or known to be out of date.
-  Future<List<int>> refreshDevices(String remoteUserId) async {
+  ///
+  /// For our own account, pass [except]: this device's number. It is listed but
+  /// gets no session, as there is no session with ourselves.
+  Future<List<int>> refreshDevices(String remoteUserId, {int? except}) async {
     await initStore();
     try {
       final response = await _api.getPrekeyBundles(remoteUserId);
@@ -256,9 +276,11 @@ class SignalService {
       for (final item in list) {
         final data = Map<String, dynamic>.from(item as Map);
         final device = (data['device_number'] as num?)?.toInt() ?? 1;
-        final address = _getAddress(remoteUserId, device);
-        if (!await _store.containsSession(address)) {
-          if (!await _buildSession(address, data)) continue;
+        if (device != except) {
+          final address = _getAddress(remoteUserId, device);
+          if (!await _store.containsSession(address)) {
+            if (!await _buildSession(address, data)) continue;
+          }
         }
         numbers.add(device);
       }
@@ -267,6 +289,11 @@ class SignalService {
       return numbers;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
+        if (except != null) {
+          // Our own account, on a server without the list: just this device.
+          await deviceDirectory.remember(remoteUserId, [except]);
+          return [except];
+        }
         // No keys, or a server that doesn't have the list yet: one device.
         return await _establishSingleSession(remoteUserId) ? [1] : [];
       }
@@ -336,6 +363,95 @@ class SignalService {
       _store,
       address,
     ).processPreKeyBundle(bundle);
+    return true;
+  }
+
+  /// Our own other devices (not this one), with a session for each. Asked of
+  /// the server once and remembered; the server says when it changes.
+  Future<List<int>> _otherOwnDevices(String myId) async {
+    final mine = await ownDevice.number();
+    var known = await deviceDirectory.devicesOf(myId);
+    if (known != null) {
+      for (final device in known) {
+        if (device != mine &&
+            !await _store.containsSession(_getAddress(myId, device))) {
+          known = null; // a device we have no session with yet
+          break;
+        }
+      }
+    }
+    known ??= await refreshDevices(myId, except: mine);
+    return known.where((d) => d != mine).toList();
+  }
+
+  /// [text] ready to send to [targetId]: one ciphertext if that person and we
+  /// each have one device, otherwise one copy for each device of theirs and
+  /// each of our own other devices (see docs/MULTI_DEVICE.md). Null if they
+  /// have no keys to encrypt to.
+  Future<DirectPayload?> prepareDirect(
+    String myId,
+    String targetId,
+    String text,
+  ) async {
+    await initStore();
+    if (targetId.toLowerCase() == myId.toLowerCase()) return null;
+    final theirs = await establishSessions(targetId);
+    if (theirs.isEmpty) return null;
+    final mine = await _otherOwnDevices(myId);
+
+    if (theirs.length == 1 && mine.isEmpty) {
+      return DirectPayload.single(
+        await encryptDirect(targetId, text, device: theirs.first),
+      );
+    }
+    final copies = <Map<String, Object>>[];
+    for (final device in theirs) {
+      copies.add({
+        'user_id': targetId,
+        'device': device,
+        'content': await encryptDirect(targetId, text, device: device),
+      });
+    }
+    for (final device in mine) {
+      copies.add({
+        'user_id': myId,
+        'device': device,
+        'content': await encryptDirect(myId, text, device: device),
+      });
+    }
+    return DirectPayload.fanOut(copies);
+  }
+
+  /// The server said which devices [lists] (user ID to device numbers) have
+  /// now, because a message was sent to a list that was out of date. Learns
+  /// them and sets up a session with each device that is new.
+  Future<void> syncDevices(Map<String, List<int>> lists, String myId) async {
+    final mine = await ownDevice.number();
+    for (final entry in lists.entries) {
+      final isMe = entry.key.toLowerCase() == myId.toLowerCase();
+      final known = await deviceDirectory.devicesOf(entry.key);
+      var current = known != null && _sameDevices(known, entry.value);
+      if (current) {
+        for (final device in entry.value) {
+          if (isMe && device == mine) continue;
+          if (!await _store.containsSession(_getAddress(entry.key, device))) {
+            current = false;
+            break;
+          }
+        }
+      }
+      if (current) continue;
+      await deviceDirectory.forget(entry.key);
+      await refreshDevices(entry.key, except: isMe ? mine : null);
+    }
+  }
+
+  static bool _sameDevices(List<int> a, List<int> b) {
+    final x = [...a]..sort(), y = [...b]..sort();
+    if (x.length != y.length) return false;
+    for (var i = 0; i < x.length; i++) {
+      if (x[i] != y[i]) return false;
+    }
     return true;
   }
 

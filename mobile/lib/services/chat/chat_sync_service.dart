@@ -40,6 +40,7 @@ class ChatSyncService {
             messageId: payload['messageId'],
             receiverId: payload['receiverId'],
             content: payload['content'],
+            copies: _copies(payload['copies']),
             replyToMessageId: payload['replyToMessageId'],
             silent: payload['silent'] == true,
             expiresIn: _life(payload['expiresIn']),
@@ -80,6 +81,19 @@ class ChatSyncService {
     } finally {
       _isSyncing = false;
     }
+  }
+
+  /// The copies saved with a message sent to several devices, as they were.
+  static List<Map<String, Object>>? _copies(Object? saved) {
+    if (saved is! List) return null;
+    return [
+      for (final c in saved)
+        {
+          'user_id': (c as Map)['user_id'] as String,
+          'device': c['device'] as int,
+          'content': c['content'] as String,
+        },
+    ];
   }
 
   /// How long a queued disappearing message lives, in seconds, as saved.

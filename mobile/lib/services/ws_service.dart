@@ -57,7 +57,10 @@ class WebSocketService {
 
     payload.removeWhere((_, value) => value == null);
     final encoded = jsonEncode(payload);
-    final limit = frameLimit(payload['type']);
+    final limit = frameLimit(
+      payload['type'],
+      withCopies: payload['copies'] != null,
+    );
     if (utf8.encode(encoded).length > limit) {
       debugPrint(
         "WS: frame of type ${payload['type']} exceeds the server limit",
@@ -76,10 +79,11 @@ class WebSocketService {
   }
 
   /// The most bytes the server takes in one frame of this [type]: 64 KB for
-  /// call setup, which carries an SDP, and 4096 for everything else. These are
-  /// the same types as the server's `isCallSignal`.
-  @visibleForTesting
-  static int frameLimit(Object? type) => _isCallSignal(type)
+  /// call setup, which carries an SDP, and for a chat message sent with a copy
+  /// for each device ([withCopies]), and 4096 for everything else. These match
+  /// the server's `isCallSignal` and its limit for a chat frame with copies.
+  static int frameLimit(Object? type, {bool withCopies = false}) =>
+      _isCallSignal(type) || (type == 'chat' && withCopies)
       ? ServerLimits.maxCallFrameBytes
       : ServerLimits.maxWsFrameBytes;
 
@@ -100,17 +104,24 @@ class WebSocketService {
     required String messageId,
     String? receiverId,
     String? groupId,
-    required String content,
+    String? content,
+    List<Map<String, Object>>? copies,
     String? replyToMessageId,
     bool silent = false,
     Duration? expiresIn,
   }) {
+    assert(
+      (content == null) != (copies == null),
+      'a chat frame has content or copies, not both',
+    );
     return {
       "type": "chat",
       "message_id": messageId,
       "receiver_id": receiverId,
       "group_id": groupId,
       "content": content,
+      // One ciphertext for each device, when there is more than one.
+      "copies": copies,
       "reply_to_message_id": replyToMessageId,
       // Only sent when set: servers before this flag ignore it.
       "silent": silent ? true : null,
@@ -122,7 +133,8 @@ class WebSocketService {
   bool sendChat({
     required String messageId,
     required String receiverId,
-    required String content,
+    String? content,
+    List<Map<String, Object>>? copies,
     String? replyToMessageId,
     bool silent = false,
     Duration? expiresIn,
@@ -132,6 +144,7 @@ class WebSocketService {
         messageId: messageId,
         receiverId: receiverId,
         content: content,
+        copies: copies,
         replyToMessageId: replyToMessageId,
         silent: silent,
         expiresIn: expiresIn,
