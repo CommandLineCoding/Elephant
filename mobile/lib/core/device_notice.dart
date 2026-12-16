@@ -36,6 +36,15 @@ List<int>? deviceAddedOf(MessagePayload? payload) {
   ];
 }
 
+/// The devices of a contact the phone knew of before it fetched their list:
+/// the list it kept, else the first device if it already has a session with
+/// them (a contact from before devices were told apart), else none (a contact
+/// it is meeting now, who has no devices that were "added").
+List<int>? devicesKnownBefore({
+  required List<int>? listed,
+  required bool hasFirstSession,
+}) => listed ?? (hasFirstSession ? [1] : null);
+
 /// The devices that are in [after] and weren't in [before], lowest first. Null
 /// if the phone had no list [before]: it learned them for the first time, so
 /// nothing was "added".

@@ -58,6 +58,23 @@ void main() {
     });
   });
 
+  group('what was known before the list was fetched', () {
+    test('is the list that was kept', () {
+      expect(devicesKnownBefore(listed: [1, 2], hasFirstSession: true), [1, 2]);
+      expect(devicesKnownBefore(listed: [2], hasFirstSession: false), [2]);
+    });
+
+    test('is the first device for a contact with a session and no list', () {
+      expect(devicesKnownBefore(listed: null, hasFirstSession: true), [1]);
+    });
+
+    test('is nothing for a contact met now, so nothing is "added"', () {
+      final before = devicesKnownBefore(listed: null, hasFirstSession: false);
+      expect(before, isNull);
+      expect(devicesAdded(before, [1, 2, 3]), isNull);
+    });
+  });
+
   group('which devices were added', () {
     test('are the new ones, lowest first', () {
       expect(devicesAdded([1, 2], [1, 2, 4, 3]), [3, 4]);

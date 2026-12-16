@@ -311,6 +311,14 @@ class SignalService {
   Future<List<int>> refreshDevices(String remoteUserId, {int? except}) async {
     await initStore();
     try {
+      // What we knew before building any session, or the sessions we are about
+      // to build would make a new contact look like one we already had.
+      final before = devicesKnownBefore(
+        listed: await deviceDirectory.devicesOf(remoteUserId),
+        hasFirstSession: await _store.containsSession(
+          _getAddress(remoteUserId, 1),
+        ),
+      );
       final response = await _api.getPrekeyBundles(remoteUserId);
       final list = ApiService.dataMap(response.data)['devices'];
       if (list is! List || list.isEmpty) return [];
@@ -328,13 +336,6 @@ class SignalService {
         numbers.add(device);
       }
       numbers.sort();
-      // What we knew before. A contact we already have a session with had the
-      // one device, as far as we knew.
-      final before =
-          await deviceDirectory.devicesOf(remoteUserId) ??
-          (await _store.containsSession(_getAddress(remoteUserId, 1))
-              ? [1]
-              : null);
       await deviceDirectory.remember(remoteUserId, numbers);
       final added = devicesAdded(before, numbers);
       if (except == null && added != null && added.isNotEmpty) {
