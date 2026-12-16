@@ -538,6 +538,7 @@ class ActiveChatController extends ChangeNotifier {
           msg.senderId,
           msg.content,
           groupId: inGroup ? chatId : null,
+          senderDevice: msg.senderDevice,
         );
         // A group key found in a direct chat's history, read for the first time.
         if (!inGroup && !_isMine(msg)) {

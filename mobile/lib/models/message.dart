@@ -50,6 +50,11 @@ class Message {
 
   /// The author's user ID, or `'me'` for messages written on this device.
   final String senderId;
+
+  /// Which of the author's devices sent it. A reader needs it to pick the
+  /// session to decrypt with, as each device has its own. It comes from the
+  /// server and isn't kept on this phone.
+  final int senderDevice;
   final String receiverId;
   final String content;
   final DateTime createdAt;
@@ -72,6 +77,7 @@ class Message {
   Message({
     required this.id,
     required this.senderId,
+    this.senderDevice = 1,
     required this.receiverId,
     required this.content,
     required this.createdAt,
@@ -84,6 +90,12 @@ class Message {
     this.deliveredAt,
     this.expiresAt,
   });
+
+  /// A device number from the server, 1 if it isn't one.
+  static int _deviceNumber(Object? value) {
+    final n = value is num ? value.toInt() : int.tryParse('$value');
+    return n != null && n >= 1 && n <= 255 ? n : 1;
+  }
 
   bool get isEdited => editedAt != null;
 
@@ -163,6 +175,7 @@ class Message {
           json['id']?.toString() ??
           '',
       senderId: json['sender_id']?.toString() ?? '',
+      senderDevice: _deviceNumber(json['sender_device']),
       receiverId: json['receiver_id']?.toString() ?? '',
       content: json['content']?.toString() ?? '',
       createdAt:
@@ -246,6 +259,7 @@ class Message {
     return Message(
       id: id ?? this.id,
       senderId: senderId,
+      senderDevice: senderDevice,
       receiverId: receiverId,
       content: content ?? this.content,
       createdAt: createdAt,
