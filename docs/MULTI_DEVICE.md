@@ -120,6 +120,7 @@ It sees how many devices an account has, their names, when they were added and l
 - **Edits.** A message can't be edited in a chat where either account has several devices; the server refuses it (`update_required`). Edits with a copy for each device are not built.
 - **Group calls.** They still use everyone's first device. One-to-one calls ring every device.
 - **Message requests.** Accepting a request on one device isn't copied to the others.
+- **Statuses.** A status is sealed for each person's first device only, and is read as sent from the poster's first device. So a status reaches only a contact's first device, and one posted from a linked device can't be read by others. Statuses with a copy for each device are not built.
 - **A device linked later** sees nothing from before the link, by design.
 
 ## Plan
