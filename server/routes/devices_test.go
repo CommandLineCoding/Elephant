@@ -27,7 +27,10 @@ func twoDevices(t *testing.T) accountWithTwoDevices {
 	t.Helper()
 	uid := sessionUser(t)
 	repo := repository.NewE2EERepository()
-	for _, device := range []string{repository.MainDevice, "tablet"} {
+	for _, device := range []string{repository.MainDevice, "d2"} {
+		if _, err := config.DB.Exec(context.Background(), `UPDATE users SET next_device_number = GREATEST(next_device_number, 3) WHERE id = $1::uuid`, uid); err != nil {
+			t.Fatal(err)
+		}
 		err := repo.SaveDeviceKeys(context.Background(), uid, models.UploadKeysReq{
 			DeviceID: device, IdentityKey: "key-" + device, SignedPrekey: "spk", Signature: "sig",
 			OneTimePrekeys: []models.OneTimeKeyReq{{ID: 1, Content: "otp-" + device}},
@@ -182,7 +185,7 @@ func TestRemovingADeviceCutsItOffAndKeepsTheRest(t *testing.T) {
 
 	var keys, otps, copies int
 	_ = config.DB.QueryRow(context.Background(), `SELECT count(*) FROM user_devices WHERE user_id = $1::uuid AND device_number = 2`, a.uid).Scan(&keys)
-	_ = config.DB.QueryRow(context.Background(), `SELECT count(*) FROM one_time_prekeys WHERE user_id = $1::uuid AND device_id = 'tablet'`, a.uid).Scan(&otps)
+	_ = config.DB.QueryRow(context.Background(), `SELECT count(*) FROM one_time_prekeys WHERE user_id = $1::uuid AND device_id = 'd2'`, a.uid).Scan(&otps)
 	_ = config.DB.QueryRow(context.Background(), `SELECT count(*) FROM message_copies WHERE target_user = $1::uuid AND target_device = 2`, a.uid).Scan(&copies)
 	if keys != 0 || otps != 0 || copies != 0 {
 		t.Errorf("left behind: %d keys, %d prekeys, %d message copies", keys, otps, copies)
@@ -254,4 +257,25 @@ func TestRemovingTheDeviceYouAreOnSignsYouOut(t *testing.T) {
 	if _, err := services.NewAuthService().Refresh(context.Background(), a.tablet.RefreshToken, ""); err == nil {
 		t.Error("a device that removed itself could still refresh")
 	}
+}
+
+// addSecondDevice gives the person a second device with a session of its own,
+// as if it had been linked, and returns that session's access token.
+func addSecondDevice(t *testing.T, token string) string {
+	t.Helper()
+	uid, _, err := services.ParseToken(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.DB.Exec(context.Background(),
+		`UPDATE users SET next_device_number = GREATEST(next_device_number, 3) WHERE id = $1::uuid`, uid); err != nil {
+		t.Fatal(err)
+	}
+	pair := startSession(t, uid, "Second device")
+	if _, err := config.DB.Exec(context.Background(),
+		`UPDATE refresh_tokens SET device_number = 2 WHERE session_id = $1::uuid`, pair.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	uploadKeys(t, pair.AccessToken, "d2")
+	return pair.AccessToken
 }

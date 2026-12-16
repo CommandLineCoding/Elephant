@@ -11,6 +11,28 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+// ownDeviceID returns the id of the device making the request, which is the
+// only device a session may upload keys for or set features on. An empty id
+// means "this device". A session of one device can't touch another's keys, so
+// a linked device can't overwrite the first device's. It answers 403 and
+// returns false for anyone else's.
+func ownDeviceID(w http.ResponseWriter, r *http.Request, uid, asked string) (string, bool) {
+	sid, _ := r.Context().Value(middlewares.SessionIDKey).(string)
+	number, err := repository.NewRefreshTokenRepository().SessionDevice(r.Context(), uid, sid)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Failed to find this device"})
+		return "", false
+	}
+	own := repository.DeviceIDFor(number)
+	if asked != "" && asked != own {
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "This device can only change its own keys"})
+		return "", false
+	}
+	return own, true
+}
+
 func HandleUploadE2EEKeys(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	uid, _ := r.Context().Value(middlewares.UserIDKey).(string)
@@ -22,8 +44,9 @@ func HandleUploadE2EEKeys(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.DeviceID == "" {
-		req.DeviceID = "main"
+	var ok bool
+	if req.DeviceID, ok = ownDeviceID(w, r, uid, req.DeviceID); !ok {
+		return
 	}
 
 	svc := services.NewE2EEService()
@@ -179,8 +202,9 @@ func HandleSetDeviceFeatures(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(models.JSONResponse{Success: false, Error: "Invalid payload syntax"})
 		return
 	}
-	if req.DeviceID == "" {
-		req.DeviceID = "main"
+	var ok bool
+	if req.DeviceID, ok = ownDeviceID(w, r, uid, req.DeviceID); !ok {
+		return
 	}
 
 	found, err := repository.NewE2EERepository().SetFeatures(r.Context(), uid, req.DeviceID, req.Features)

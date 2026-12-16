@@ -9,8 +9,21 @@ import (
 	"github.com/commandlinecoding/elephant/server/models"
 )
 
+// issueDevice hands the account the device number in a device id, as approving
+// a device does, so keys can be uploaded for it.
+func issueDevice(t *testing.T, uid, device string) {
+	t.Helper()
+	if n, ok := DeviceNumberOf(device); ok && n > 1 {
+		if _, err := config.DB.Exec(context.Background(),
+			`UPDATE users SET next_device_number = GREATEST(next_device_number, $2) WHERE id = $1::uuid`, uid, n+1); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func uploadDevice(t *testing.T, uid, device, key string) {
 	t.Helper()
+	issueDevice(t, uid, device)
 	err := NewE2EERepository().SaveDeviceKeys(context.Background(), uid, models.UploadKeysReq{
 		DeviceID: device, IdentityKey: key, SignedPrekey: "spk-" + key, Signature: "sig-" + key,
 	})
@@ -38,62 +51,63 @@ func TestTheFirstDeviceIsNumberOne(t *testing.T) {
 func TestUploadingKeysAgainKeepsTheNumber(t *testing.T) {
 	uid := contactTestUser(t, "dev2")
 	uploadDevice(t, uid, MainDevice, "key-a")
-	uploadDevice(t, uid, "phone-2", "key-b")
-	before, _ := deviceNumber(t, uid, "phone-2")
+	uploadDevice(t, uid, "d2", "key-b")
+	before, _ := deviceNumber(t, uid, "d2")
 
-	uploadDevice(t, uid, "phone-2", "key-b2")
+	uploadDevice(t, uid, "d2", "key-b2")
 
-	if after, _ := deviceNumber(t, uid, "phone-2"); after != before {
+	if after, _ := deviceNumber(t, uid, "d2"); after != before {
 		t.Errorf("number changed from %d to %d when keys were uploaded again", before, after)
 	}
 
-	// Uploading again doesn't use up a number either.
-	uploadDevice(t, uid, "phone-3", "key-c")
-	if n, _ := deviceNumber(t, uid, "phone-3"); n != 3 {
-		t.Errorf("the next new device got number %d, want 3", n)
-	}
 }
 
-func TestOtherDevicesTakeTheNextNumbers(t *testing.T) {
+func TestADevicesNumberIsInItsId(t *testing.T) {
 	uid := contactTestUser(t, "dev3")
 	uploadDevice(t, uid, MainDevice, "key-a")
-	uploadDevice(t, uid, "phone-2", "key-b")
-	uploadDevice(t, uid, "tablet", "key-c")
+	uploadDevice(t, uid, "d2", "key-b")
+	uploadDevice(t, uid, "d3", "key-c")
 
-	for device, want := range map[string]int{MainDevice: 1, "phone-2": 2, "tablet": 3} {
+	for device, want := range map[string]int{MainDevice: 1, "d2": 2, "d3": 3} {
 		if n, _ := deviceNumber(t, uid, device); n != want {
 			t.Errorf("%s has number %d, want %d", device, n, want)
 		}
 	}
 }
 
-func TestANumberIsNotGivenAgainAfterTheDeviceIsRemoved(t *testing.T) {
+func TestOnlyDeviceIdsMadeFromANumberAreAccepted(t *testing.T) {
 	uid := contactTestUser(t, "dev4")
 	uploadDevice(t, uid, MainDevice, "key-a")
-	uploadDevice(t, uid, "phone-2", "key-b")
-	if _, err := config.DB.Exec(context.Background(),
-		`DELETE FROM user_devices WHERE user_id = $1::uuid AND device_id = 'phone-2'`, uid); err != nil {
-		t.Fatal(err)
-	}
-
-	uploadDevice(t, uid, "phone-3", "key-c")
-
-	if n, _ := deviceNumber(t, uid, "phone-3"); n != 3 {
-		t.Errorf("new device got number %d, want 3 (2 was used by the removed device)", n)
+	issueDevice(t, uid, "d2") // so a spelling of d2 would be accepted if the id weren't checked
+	issueDevice(t, uid, "d9")
+	for _, id := range []string{"phone-2", "d1", "d0", "d256", "dx", "d02", "d+2", "d 2", "D2", "", "main2", "d-3", "d009"} {
+		err := NewE2EERepository().SaveDeviceKeys(context.Background(), uid, models.UploadKeysReq{
+			DeviceID: id, IdentityKey: "k", SignedPrekey: "s", Signature: "g"})
+		if err != ErrBadDeviceID {
+			t.Errorf("device id %q: err = %v, want ErrBadDeviceID", id, err)
+		}
 	}
 }
 
-func TestAccountsCountDeviceNumbersSeparately(t *testing.T) {
-	a, b := contactTestUser(t, "dev5a"), contactTestUser(t, "dev5b")
-	uploadDevice(t, a, MainDevice, "key-a")
-	uploadDevice(t, a, "phone-2", "key-a2")
-	uploadDevice(t, b, MainDevice, "key-b")
-	uploadDevice(t, b, "phone-2", "key-b2")
+func TestKeysCannotBeUploadedForANumberThatWasNeverIssued(t *testing.T) {
+	ctx := context.Background()
+	mine, theirs := contactTestUser(t, "dev5a"), contactTestUser(t, "dev5b")
+	uploadDevice(t, mine, MainDevice, "key-a")
+	issueDevice(t, mine, "d2") // only this account was given number 2
+	req := models.UploadKeysReq{DeviceID: "d2", IdentityKey: "k", SignedPrekey: "s", Signature: "g"}
 
-	for _, uid := range []string{a, b} {
-		if n, _ := deviceNumber(t, uid, "phone-2"); n != 2 {
-			t.Errorf("second device of %s has number %d, want 2", uid, n)
-		}
+	if err := NewE2EERepository().SaveDeviceKeys(ctx, mine, req); err != nil {
+		t.Errorf("an issued number was refused: %v", err)
+	}
+	if err := NewE2EERepository().SaveDeviceKeys(ctx, theirs, req); err != ErrBadDeviceID {
+		t.Errorf("a number that account was never given: err = %v, want ErrBadDeviceID", err)
+	}
+	req.DeviceID = "d3"
+	if err := NewE2EERepository().SaveDeviceKeys(ctx, mine, req); err != ErrBadDeviceID {
+		t.Errorf("the next number, not yet issued: err = %v, want ErrBadDeviceID", err)
+	}
+	if _, found := deviceNumber(t, theirs, "d2"); found {
+		t.Error("a device was created for the account that was never given number 2")
 	}
 }
 
@@ -181,7 +195,8 @@ func TestFetchBundlesGivesEachDeviceItsOwnKeysAndPrekey(t *testing.T) {
 	ctx := context.Background()
 	uid := contactTestUser(t, "bun1")
 	repo := NewE2EERepository()
-	for _, device := range []string{MainDevice, "tablet"} {
+	for _, device := range []string{MainDevice, "d2"} {
+		issueDevice(t, uid, device)
 		err := repo.SaveDeviceKeys(ctx, uid, models.UploadKeysReq{
 			DeviceID: device, IdentityKey: "key-" + device, SignedPrekey: "spk-" + device, Signature: "sig-" + device,
 			OneTimePrekeys: []models.OneTimeKeyReq{{ID: 7, Content: "otp-" + device}},
@@ -198,7 +213,7 @@ func TestFetchBundlesGivesEachDeviceItsOwnKeysAndPrekey(t *testing.T) {
 	if len(bundles) != 2 {
 		t.Fatalf("got %d bundles", len(bundles))
 	}
-	for i, device := range []string{MainDevice, "tablet"} {
+	for i, device := range []string{MainDevice, "d2"} {
 		b := bundles[i]
 		if b.DeviceID != device || b.DeviceNumber != i+1 || b.IdentityKey != "key-"+device || b.SignedPrekey != "spk-"+device {
 			t.Errorf("bundle %d = %+v", i, b)
@@ -217,8 +232,9 @@ func TestFetchBundlesWithOneDeviceOutOfPrekeysStillGivesTheOthers(t *testing.T) 
 	uid := contactTestUser(t, "bun2")
 	repo := NewE2EERepository()
 	uploadDevice(t, uid, MainDevice, "k1") // no one-time prekeys
+	issueDevice(t, uid, "d2")
 	err := repo.SaveDeviceKeys(ctx, uid, models.UploadKeysReq{
-		DeviceID: "tablet", IdentityKey: "k2", SignedPrekey: "s", Signature: "g",
+		DeviceID: "d2", IdentityKey: "k2", SignedPrekey: "s", Signature: "g",
 		OneTimePrekeys: []models.OneTimeKeyReq{{ID: 1, Content: "otp"}},
 	})
 	if err != nil {

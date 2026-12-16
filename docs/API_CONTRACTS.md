@@ -2738,11 +2738,11 @@ If the identity key differs from the one previously stored for this device, ever
 }
 ```
 
-`device_id` defaults to `main`. `identity_key`, `signed_prekey` and `signature` are required. `features` is what this device supports; it **replaces** the device's list, so leaving it out records that the device supports nothing. Only `group_e2ee` is known; other values are dropped.
+`device_id` is the id of **the device making the request**, and defaults to it: `main` for the first device and `d<number>` (`d2`, `d3`, ...) for the others, whose numbers the server hands out when a device is approved (see [`docs/MULTI_DEVICE.md`](MULTI_DEVICE.md)). A session can only upload keys for its own device: any other `device_id` is `403 Forbidden` (`"This device can only change its own keys"`), so a device can't overwrite another's keys or create one. A token from before sessions is the first device. `identity_key`, `signed_prekey` and `signature` are required. `features` is what this device supports; it **replaces** the device's list, so leaving it out records that the device supports nothing. Only `group_e2ee` is known; other values are dropped.
 
 #### Set what a device supports
 
-`PUT /api/e2ee/features` with `{ "device_id": "main", "features": ["group_e2ee"] }` records what a device supports without uploading keys. The app sends it on every start, so a device that updated counts from then on. It replies `200` with the features kept (unknown and repeated ones are dropped), or `404` if the device hasn't uploaded its keys yet.
+`PUT /api/e2ee/features` with `{ "device_id": "main", "features": ["group_e2ee"] }` records what a device supports without uploading keys. The app sends it on every start, so a device that updated counts from then on. It replies `200` with the features kept (unknown and repeated ones are dropped), or `404` if the device hasn't uploaded its keys yet. The same rule applies to `device_id` here: it defaults to the device making the request, and any other is `403`.
 
 #### `200 OK`
 
