@@ -14,6 +14,7 @@ import 'services/app_lock.dart';
 import 'services/panic_wipe.dart';
 import 'services/db_services.dart';
 import 'models/message.dart';
+import 'pages/settings/linked_devices.dart';
 import 'services/chat/direct_resender.dart';
 import 'services/signal_service.dart';
 import 'services/ws_service.dart';
@@ -176,6 +177,18 @@ Future<void> main(List<String> args) async {
               },
               onDevicesChanged: (messageId, devices) =>
                   directResender.resend(messageId, devices),
+              onDeviceListChanged: () {
+                // Our own devices changed: relearn them before the next send,
+                // and refresh the list if it is open.
+                unawaited(
+                  SignalService().deviceDirectory.forget(currentUserId()),
+                );
+                LinkedDevicesChanges.instance.changed();
+                final context = appNavigatorKey.currentContext;
+                if (context != null) {
+                  showSnack(context, 'The devices on your account changed');
+                }
+              },
               onStatusChanged: () =>
                   unawaited(Statuses.instance.refresh(currentUserId())),
             ),

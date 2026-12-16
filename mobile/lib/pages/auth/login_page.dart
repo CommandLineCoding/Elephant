@@ -1,3 +1,4 @@
+import 'package:mobile/pages/auth/link_to_account_page.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/widgets/two_factor_step.dart';
@@ -294,6 +295,17 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: Insets.md),
+        TextButton.icon(
+          onPressed: auth.isLoading
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LinkToAccountPage()),
+                ),
+          icon: const Icon(Icons.qr_code_2_rounded),
+          label: const Text('Link to an existing account'),
         ),
       ],
     );

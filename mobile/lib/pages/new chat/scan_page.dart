@@ -13,7 +13,21 @@ import 'package:mobile/widgets/ui/components.dart';
 /// The camera permission is asked for here, when scanning starts, not at
 /// install or launch.
 class ScanPage extends StatefulWidget {
-  const ScanPage({super.key});
+  /// What the app bar and the hint say.
+  final String title;
+  final String hint;
+
+  /// What to do with a code. It returns null if it used the code (the page then
+  /// closes), or a short line saying what is wrong with it. Without it, the
+  /// code is someone's profile and their chat is opened.
+  final String? Function(BuildContext context, String text)? onCode;
+
+  const ScanPage({
+    super.key,
+    this.title = 'Scan a code',
+    this.hint = "Point the camera at someone's Elephant QR code",
+    this.onCode,
+  });
 
   @override
   State<ScanPage> createState() => _ScanPageState();
@@ -96,6 +110,19 @@ class _ScanPageState extends State<ScanPage> {
     _decoding = false;
     if (text == null || !mounted) return;
 
+    final custom = widget.onCode;
+    if (custom != null) {
+      final problem = custom(context, text);
+      if (problem != null) {
+        _showHint(problem);
+        return;
+      }
+      _done = true;
+      HapticFeedback.mediumImpact();
+      _camera?.stopImageStream();
+      return;
+    }
+
     final username = usernameFromQr(text);
     if (username == null) {
       _showHint("That's not an Elephant code");
@@ -130,7 +157,7 @@ class _ScanPageState extends State<ScanPage> {
         iconTheme: const IconThemeData(color: Colors.white),
         titleTextStyle: context.text.titleLarge?.copyWith(color: Colors.white),
         systemOverlayStyle: SystemUiOverlayStyle.light,
-        title: const Text('Scan a code'),
+        title: Text(widget.title),
       ),
       body: _error != null
           ? ColoredBox(
@@ -164,7 +191,7 @@ class _ScanPageState extends State<ScanPage> {
                   right: Insets.xl,
                   bottom: Insets.xxl + MediaQuery.paddingOf(context).bottom,
                   child: Text(
-                    _hint ?? "Point the camera at someone's Elephant QR code",
+                    _hint ?? widget.hint,
                     textAlign: TextAlign.center,
                     style: context.text.bodyLarge?.copyWith(
                       color: Colors.white,
