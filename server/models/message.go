@@ -25,4 +25,8 @@ type Message struct {
 	ExpiresAt        *time.Time     `json:"expires_at,omitempty"`
 	ReplyToMessageID *string        `json:"reply_to_message_id,omitempty"`
 	QuotedMessage    *QuotedMessage `json:"quoted_message,omitempty"`
+	// Silent marks a message that carries an action, or keys between two apps,
+	// rather than something to read. An app that can't open one doesn't show a
+	// placeholder for it.
+	Silent bool `json:"silent,omitempty"`
 }

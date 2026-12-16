@@ -62,7 +62,7 @@ func (r *MessageRepository) GetChatHistory(ctx context.Context, userA string, de
 			m.id, m.sender_id, m.sender_device, m.receiver_id, ` + contentForDevice("m", "$1::uuid", "$5") + `, m.created_at,
 			(m.is_read AND (m.sender_id <> $1::uuid OR COALESCE((SELECT cp.read_receipts FROM chat_privacy cp WHERE cp.owner_id = m.receiver_id AND cp.peer_id = m.sender_id), (SELECT us.read_receipts FROM user_settings us WHERE us.user_id = m.receiver_id), TRUE))) AS is_read,
 			m.edited_at, m.reply_to_message_id,
-			q.sender_id AS quoted_sender_id, q.content AS quoted_content, m.deleted_at, m.delivered_at, m.expires_at
+			q.sender_id AS quoted_sender_id, q.content AS quoted_content, m.deleted_at, m.delivered_at, m.expires_at, m.silent
 		FROM messages m
 		LEFT JOIN messages q ON m.reply_to_message_id = q.id
 		WHERE ((m.sender_id = $1 AND m.receiver_id = $2) OR (m.sender_id = $2 AND m.receiver_id = $1))
@@ -87,7 +87,7 @@ func (r *MessageRepository) GetChatHistory(ctx context.Context, userA string, de
 		var m models.Message
 		var qSender, qContent *string
 
-		err := rows.Scan(&m.ID, &m.SenderID, &m.SenderDevice, &m.ReceiverID, &m.Content, &m.CreatedAt, &m.IsRead, &m.EditedAt, &m.ReplyToMessageID, &qSender, &qContent, &m.DeletedAt, &m.DeliveredAt, &m.ExpiresAt)
+		err := rows.Scan(&m.ID, &m.SenderID, &m.SenderDevice, &m.ReceiverID, &m.Content, &m.CreatedAt, &m.IsRead, &m.EditedAt, &m.ReplyToMessageID, &qSender, &qContent, &m.DeletedAt, &m.DeliveredAt, &m.ExpiresAt, &m.Silent)
 		if err != nil {
 			return nil, err
 		}
