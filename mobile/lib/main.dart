@@ -1,3 +1,4 @@
+import 'core/device_notice.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -122,6 +123,17 @@ Future<void> main(List<String> args) async {
     myId: currentUserId,
   );
   activeChatController.groupEncryption = groupEncryption;
+
+  // A contact added a device: say so in their chat, so the person can check
+  // their safety number.
+  SignalService().onContactDevicesAdded = (userId, added) {
+    unawaited(
+      activeChatController.addNotice(
+        userId.toLowerCase(),
+        deviceAddedContent(added),
+      ),
+    );
+  };
 
   // A message sent to devices that have changed is sent again for the devices
   // there are now, from the text this phone kept.

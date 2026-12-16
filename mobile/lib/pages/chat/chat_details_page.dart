@@ -130,6 +130,8 @@ class _ChatDetailsPageState extends State<ChatDetailsPage> {
       builder: (_) => _SafetyNumberSheet(
         name: _name,
         safetyNumber: info.safetyNumber,
+        devices: info.devices,
+        unverifiedDevices: info.unverifiedDevices,
         initiallyVerified: info.isVerified,
         contactId: widget.chatId,
       ),
@@ -870,12 +872,21 @@ class _QuickAction extends StatelessWidget {
 class _SafetyNumberSheet extends StatefulWidget {
   final String name;
   final String safetyNumber;
+
+  /// A number for each device of the contact. With more than one, each is shown
+  /// on its own.
+  final List<({int device, String number})> devices;
+
+  /// Devices that were added after the contact was last checked.
+  final List<int> unverifiedDevices;
   final bool initiallyVerified;
   final String contactId;
 
   const _SafetyNumberSheet({
     required this.name,
     required this.safetyNumber,
+    this.devices = const [],
+    this.unverifiedDevices = const [],
     required this.initiallyVerified,
     required this.contactId,
   });
@@ -888,13 +899,17 @@ class _SafetyNumberSheetState extends State<_SafetyNumberSheet> {
   late bool _verified = widget.initiallyVerified;
   bool _saving = false;
 
-  List<String> get _chunks {
-    final digits = widget.safetyNumber.replaceAll(RegExp(r'\s'), '');
+  static List<String> _chunksOf(String number) {
+    final digits = number.replaceAll(RegExp(r'\s'), '');
     return [
       for (int i = 0; i < digits.length; i += 5)
         digits.substring(i, (i + 5).clamp(0, digits.length)),
     ];
   }
+
+  List<String> get _chunks => _chunksOf(widget.safetyNumber);
+
+  bool get _several => widget.devices.length > 1;
 
   Future<void> _toggle(bool value) async {
     setState(() => _saving = true);
@@ -946,28 +961,76 @@ class _SafetyNumberSheetState extends State<_SafetyNumberSheet> {
             ),
           ),
           const SizedBox(height: Insets.xl),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 14,
-            runSpacing: 8,
-            children: [
-              for (final chunk in _chunks)
-                Text(
-                  chunk,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.5,
-                    color: fg,
+          if (!_several)
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 8,
+              children: [
+                for (final chunk in _chunks)
+                  Text(
+                    chunk,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.5,
+                      color: fg,
+                    ),
                   ),
+              ],
+            ),
+          if (_several)
+            for (final entry in widget.devices)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Insets.lg),
+                child: Column(
+                  children: [
+                    Text(
+                      widget.unverifiedDevices.contains(entry.device)
+                          ? 'Device ${entry.device} · added since you last checked'
+                          : 'Device ${entry.device}',
+                      key: ValueKey('device-${entry.device}'),
+                      style: context.text.labelLarge?.copyWith(
+                        color: widget.unverifiedDevices.contains(entry.device)
+                            ? context.colors.error
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: Insets.sm),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 14,
+                      runSpacing: 8,
+                      children: [
+                        for (final chunk in _chunksOf(entry.number))
+                          Text(
+                            chunk,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.5,
+                              color: fg,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-            ],
-          ),
+              ),
           const SizedBox(height: Insets.lg),
           TextButton.icon(
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: widget.safetyNumber));
+              Clipboard.setData(
+                ClipboardData(
+                  text: _several
+                      ? widget.devices
+                            .map((d) => 'Device ${d.device}: ${d.number}')
+                            .join('\n')
+                      : widget.safetyNumber,
+                ),
+              );
               showSnack(context, 'Safety number copied');
             },
             icon: const Icon(Icons.copy_rounded, size: 18),

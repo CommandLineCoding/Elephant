@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile/core/device_notice.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/services/group_crypto.dart';
 import 'package:mobile/services/group_encryption.dart';
@@ -15,12 +16,22 @@ import 'api_services.dart';
 
 /// Result of a contact-verification lookup.
 class VerificationInfo {
+  /// The number for the contact's first device (the one most people have).
   final String safetyNumber;
   final bool isVerified;
+
+  /// A number for each device the contact has, lowest first: each device has an
+  /// identity of its own, so each pair of devices has its own number.
+  final List<({int device, String number})> devices;
+
+  /// The devices that haven't been checked since they were added.
+  final List<int> unverifiedDevices;
 
   const VerificationInfo({
     required this.safetyNumber,
     required this.isVerified,
+    this.devices = const [],
+    this.unverifiedDevices = const [],
   });
 }
 
@@ -54,6 +65,10 @@ class SignalService {
 
   /// Which devices each contact has, as last learned.
   final DeviceDirectory deviceDirectory = DeviceDirectory();
+
+  /// Told when a contact turns out to have a device we hadn't heard of (not our
+  /// own account's: that one is told another way), with its number(s).
+  void Function(String userId, List<int> added)? onContactDevicesAdded;
 
   late SQLiteSignalStore _store;
   bool _isInitialized = false;
@@ -313,7 +328,18 @@ class SignalService {
         numbers.add(device);
       }
       numbers.sort();
+      // What we knew before. A contact we already have a session with had the
+      // one device, as far as we knew.
+      final before =
+          await deviceDirectory.devicesOf(remoteUserId) ??
+          (await _store.containsSession(_getAddress(remoteUserId, 1))
+              ? [1]
+              : null);
       await deviceDirectory.remember(remoteUserId, numbers);
+      final added = devicesAdded(before, numbers);
+      if (except == null && added != null && added.isNotEmpty) {
+        onContactDevicesAdded?.call(remoteUserId, added);
+      }
       return numbers;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
@@ -482,7 +508,6 @@ class SignalService {
         }
       }
       if (current) continue;
-      await deviceDirectory.forget(entry.key);
       await refreshDevices(entry.key, except: isMe ? mine : null);
     }
   }
@@ -732,33 +757,79 @@ class SignalService {
     await initStore();
     if (!await establishSessionIfNeeded(remoteUserId)) return null;
 
-    final remoteIdentity = await _store.getIdentity(_getAddress(remoteUserId));
-    if (remoteIdentity == null) return null;
-
+    final devices = await deviceDirectory.devicesOf(remoteUserId) ?? [1];
     final localKeyPair = await _store.getIdentityKeyPair();
-    final fingerprint = NumericFingerprintGenerator(5200).createFor(
-      1,
-      Uint8List.fromList(utf8.encode(localUserId)),
-      localKeyPair.getPublicKey(),
-      Uint8List.fromList(utf8.encode(remoteUserId)),
-      remoteIdentity,
-    );
+    final numbers = <({int device, String number})>[];
+    for (final device in devices) {
+      final remoteIdentity = await _store.getIdentity(
+        _getAddress(remoteUserId, device),
+      );
+      if (remoteIdentity == null) continue;
+      final fingerprint = NumericFingerprintGenerator(5200).createFor(
+        1,
+        Uint8List.fromList(utf8.encode(localUserId)),
+        localKeyPair.getPublicKey(),
+        Uint8List.fromList(utf8.encode(remoteUserId)),
+        remoteIdentity,
+      );
+      numbers.add((
+        device: device,
+        number: fingerprint.displayableFingerprint.getDisplayText(),
+      ));
+    }
+    if (numbers.isEmpty) return null;
 
-    bool isVerified = false;
+    bool serverVerified = false;
     try {
       final res = await _api.getVerification(remoteUserId);
-      isVerified = ApiService.dataMap(res.data)['is_verified'] == true;
+      serverVerified = ApiService.dataMap(res.data)['is_verified'] == true;
     } catch (e) {
       debugPrint("E2EE: verification lookup failed: $e");
     }
 
-    return VerificationInfo(
-      safetyNumber: fingerprint.displayableFingerprint.getDisplayText(),
-      isVerified: isVerified,
+    final checked = await _checkedDevices(remoteUserId);
+    final state = verificationOf(
+      serverVerified: serverVerified,
+      devices: [for (final n in numbers) n.device],
+      verified: checked,
     );
+    return VerificationInfo(
+      safetyNumber: numbers.first.number,
+      isVerified: state.verified,
+      devices: numbers,
+      unverifiedDevices: state.unverified,
+    );
+  }
+
+  static String _checkedKey(String userId) =>
+      'verified_devices:${userId.toLowerCase()}';
+
+  /// The devices of a contact the person marked as verified, or null if they
+  /// verified before devices were told apart.
+  Future<Set<int>?> _checkedDevices(String remoteUserId) async {
+    final saved = (await SharedPreferences.getInstance()).getStringList(
+      _checkedKey(remoteUserId),
+    );
+    return saved == null
+        ? null
+        : {
+            for (final s in saved)
+              if (int.tryParse(s) case final n?) n,
+          };
   }
 
   Future<void> setVerified(String remoteUserId, bool isVerified) async {
     await _api.setVerification(remoteUserId, isVerified);
+    // Marking someone verified covers the devices they have now: one they add
+    // later has to be checked on its own.
+    final prefs = await SharedPreferences.getInstance();
+    if (isVerified) {
+      final devices = await deviceDirectory.devicesOf(remoteUserId) ?? [1];
+      await prefs.setStringList(_checkedKey(remoteUserId), [
+        for (final d in devices) '$d',
+      ]);
+    } else {
+      await prefs.remove(_checkedKey(remoteUserId));
+    }
   }
 }
