@@ -47,6 +47,9 @@ class ChatEventHandler {
   final Future<void> Function(String messageId, Map<String, List<int>> devices)?
   onDevicesChanged;
 
+  /// The devices on our own account changed: one was linked or removed.
+  final void Function()? onDeviceListChanged;
+
   ChatEventHandler({
     required this.inboxController,
     required this.activeChatController,
@@ -57,6 +60,7 @@ class ChatEventHandler {
     this.groupEncryption,
     this.onUpdateRequired,
     this.onDevicesChanged,
+    this.onDeviceListChanged,
     void Function(List<String> messageIds)? acknowledge,
   }) {
     this.acknowledge = acknowledge ?? _ws.sendDelivered;
@@ -160,6 +164,9 @@ class ChatEventHandler {
         if (groupId != null && data['members_changed'] == true) {
           unawaited(_membersChanged(groupId));
         }
+        break;
+      case 'devices_changed':
+        onDeviceListChanged?.call();
         break;
       case 'error':
         if (data['error_code'] == 'update_required') {

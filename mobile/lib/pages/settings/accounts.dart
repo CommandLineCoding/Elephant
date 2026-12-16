@@ -1,3 +1,4 @@
+import 'package:mobile/pages/settings/linked_devices.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -611,6 +612,17 @@ class AccountsSettings extends StatelessWidget {
                       ),
                     ),
                   ),
+                ElephantTile(
+                  icon: Icons.phonelink_rounded,
+                  title: 'Linked devices',
+                  subtitle: 'Use your account on more than one device',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const LinkedDevicesPage(),
+                    ),
+                  ),
+                ),
                 ElephantTile(
                   icon: Icons.devices_rounded,
                   title: 'Signed-in devices',

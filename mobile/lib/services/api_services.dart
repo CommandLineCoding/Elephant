@@ -445,6 +445,28 @@ class ApiService {
     return _dio.get("/e2ee/bundles/$userId");
   }
 
+  // --- Linked devices ---
+
+  Future<Response> getLinkedDevices() => _dio.get("/users/me/devices");
+
+  Future<Response> removeLinkedDevice(int number) =>
+      _dio.delete("/users/me/devices/$number");
+
+  /// A new device, signed out, asks to be linked. No sign-in is needed.
+  Future<Response> createLink(Map<String, dynamic> body) =>
+      _dio.post("/devices/link", data: body);
+
+  /// The new device asks whether it was approved; the answer carries its login
+  /// once it was.
+  Future<Response> pollLink(String id, String secret) =>
+      _dio.post("/devices/link/$id/poll", data: {"secret": secret});
+
+  /// A signed-in device looks at a request before approving it.
+  Future<Response> getLink(String id) => _dio.get("/devices/link/$id");
+
+  Future<Response> approveLink(String id) =>
+      _dio.post("/devices/link/$id/approve");
+
   Future<Response> getVerification(String userId) {
     return _dio.get("/e2ee/verify/$userId");
   }

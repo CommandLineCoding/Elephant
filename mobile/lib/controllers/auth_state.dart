@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:mobile/controllers/linking_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -334,6 +335,32 @@ class AuthState extends ChangeNotifier {
     unawaited(PushService.instance.onSignedIn());
     unawaited(PrivacySettings.instance.refresh());
     return true;
+  }
+
+  /// Before a new phone asks to be linked to an account: nothing of any other
+  /// account may be left on it, because the keys it is about to make are the
+  /// ones the other phone approves.
+  Future<void> prepareToLink() async {
+    await SignalService().wipeLocalKeys();
+    await DatabaseHelper.instance.wipeChatData();
+    await _storage.delete(key: "last_user_id");
+  }
+
+  /// Signs in a phone whose link request was approved: it is the device the
+  /// server numbered, with the keys it made before asking.
+  Future<bool> completeLinkedSignIn(LinkApproval approval) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    await SignalService().ownDevice.set(approval.deviceNumber);
+    final ok = await _completeSignIn(
+      approval.accessToken,
+      approval.refreshToken,
+    );
+    if (!ok) await SignalService().ownDevice.reset();
+    _isLoading = false;
+    notifyListeners();
+    return ok;
   }
 
   Future<bool> _runAuthRequest(

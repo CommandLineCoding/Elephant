@@ -136,6 +136,24 @@ class SignalService {
     bool includeLocalPreKeys = false,
     List<PreKeyRecord>? preKeys,
   }) async {
+    final res = await _api.uploadPrekeys({
+      'device_id': await ownDevice.id(),
+      ...await _publicKeys(
+        includeLocalPreKeys: includeLocalPreKeys,
+        preKeys: preKeys,
+      ),
+    });
+
+    return ApiService.dataMap(res.data)['requires_refill'] == true;
+  }
+
+  /// This device's public keys, as the server takes them: the identity, the
+  /// signed prekey and its signature, the one-time prekeys asked for, and what
+  /// this app can do.
+  Future<Map<String, dynamic>> _publicKeys({
+    bool includeLocalPreKeys = false,
+    List<PreKeyRecord>? preKeys,
+  }) async {
     final identityKeyPair = await _store.getIdentityKeyPair();
     final signedPreKey = await _store.loadSignedPreKey(_signedPreKeyId);
 
@@ -151,8 +169,7 @@ class SignalService {
           .toList();
     }
 
-    final res = await _api.uploadPrekeys({
-      'device_id': await ownDevice.id(),
+    return {
       'identity_key': base64Encode(identityKeyPair.getPublicKey().serialize()),
       'signed_prekey': base64Encode(
         signedPreKey.getKeyPair().publicKey.serialize(),
@@ -169,9 +186,20 @@ class SignalService {
             },
           )
           .toList(),
-    });
+    };
+  }
 
-    return ApiService.dataMap(res.data)['requires_refill'] == true;
+  /// What a new phone sends to ask to be linked to an account: its own public
+  /// keys, made here and kept on this phone, and a name. The identity is made
+  /// now if there isn't one, which is why a phone that has keys from another
+  /// account must be wiped first.
+  Future<Map<String, dynamic>> buildLinkRequest(String deviceName) async {
+    await initStore();
+    await _ensureIdentity();
+    return {
+      'name': deviceName,
+      ...await _publicKeys(includeLocalPreKeys: true),
+    };
   }
 
   Future<void> _refillPreKeys() async {
