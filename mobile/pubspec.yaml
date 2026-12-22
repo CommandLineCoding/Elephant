@@ -45,7 +45,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.0
   connectivity_plus: ^7.3.1
   uuid: ^4.6.0
-  shared_preferences: ^2.5.5
+  shared_preferences: ^2.5.6
   scrollable_positioned_list: ^0.3.8
   path: ^1.9.1
   path_provider: ^2.1.6
