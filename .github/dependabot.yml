@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: [dependencies, "area: server"]
+    commit-message:
+      prefix: "chore(server)"
+
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: [dependencies, "area: mobile"]
+    commit-message:
+      prefix: "chore(mob)"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    labels: [dependencies, "area: infra"]
+    commit-message:
+      prefix: "chore(ci)"
+
+  - package-ecosystem: docker
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    labels: [dependencies, "area: infra"]
+    commit-message:
+      prefix: "chore(server)"

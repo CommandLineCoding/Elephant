@@ -1,0 +1,30 @@
+name: Close issues waiting for a reply
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          only-labels: question
+          days-before-issue-stale: 21
+          days-before-issue-close: 14
+          days-before-pr-stale: -1
+          days-before-pr-close: -1
+          stale-issue-label: no reply
+          exempt-issue-labels: blocked,help wanted,good first issue
+          exempt-all-issue-milestones: true
+          stale-issue-message: >
+            This issue has had no reply for three weeks. If it still matters,
+            comment here and it stays open. Otherwise it will be closed in two
+            weeks, and you can reopen it whenever you like.
+          close-issue-message: >
+            Closing this because there was no reply. Comment to reopen it.
