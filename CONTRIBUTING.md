@@ -20,6 +20,22 @@ Labels tell you where the work is (`area: mobile`, `area: server`, `area: e2ee`,
 
 **Claiming an issue:** comment that you'd like to take it, and a maintainer will assign you. If there's no activity for two weeks, we may hand it to someone else. Just comment again if you're still on it. Please work on one issue at a time until your first PR is merged.
 
+## What to expect
+
+- **Issues and discussions:** a maintainer usually replies within three days. If a week has passed with no reply, comment again.
+- **Pull requests:** the first review usually comes within a week. Small follow-up commits on the same branch are fine. When a PR is waiting on you, it may be closed after a few weeks, and you can reopen it whenever you're ready.
+- **Saying no:** not every idea fits. If it doesn't, the issue gets a short reason and a link to where the project is going, and is closed. A no is about the project's scope, not about you.
+- **What fits:** things that keep Elephant private and simple to run: no trackers or analytics, and older apps keep working. Features that need a paid service or can't work end-to-end encrypted are welcome as a discussion first.
+- **Decisions and who makes them** are described in [GOVERNANCE.md](GOVERNANCE.md).
+
+## Your first pull request
+
+1. Pick a `good first issue` and comment that you'd like it.
+2. Follow [Set up](#set-up) and run the project on your machine.
+3. Make the change on a branch named `<issue number>-<short-description>` and run the checks in [Making a change](#making-a-change).
+4. Open the PR into `main` with `Closes #<issue>`. Don't worry about getting everything right the first time; the review is there to help.
+5. When it's merged, you're added to [CONTRIBUTORS.md](CONTRIBUTORS.md) with the next release.
+
 ## Set up
 
 You need Git, Docker (or Podman), and for the app, Flutter. The Flutter version we build with is pinned as `flutter-version` in [.github/workflows/android-release.yaml](.github/workflows/android-release.yaml).
