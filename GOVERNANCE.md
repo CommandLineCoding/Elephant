@@ -21,6 +21,10 @@ Maintainers are invited by the existing maintainers. People who have had several
 
 A maintainer who has been away for a long time may be moved back to contributor, and can be made a maintainer again when they return.
 
+## Conduct reports
+
+To report a problem under the [Code of Conduct](CODE_OF_CONDUCT.md), write privately to suman@commandlinecoding.in. Reports are read by the project lead only, and are looked into before anyone is answered publicly. If the report is about the project lead, open a private [security advisory](https://github.com/CommandLineCoding/Elephant/security/advisories/new) and say it is a conduct report, so another maintainer can handle it. Depending on what happened, the answer can be a public warning, a private word with the person, a temporary suspension from the project, or a permanent ban.
+
 ## Security reports
 
 Report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md), and not in a public issue.
