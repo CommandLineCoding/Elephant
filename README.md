@@ -340,6 +340,8 @@ Contributions are welcome, and you don't need to know cryptography to help. Read
 - New here? Pick a [`good first issue`](https://github.com/CommandLineCoding/Elephant/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 - See what's planned on the [roadmap board](https://github.com/orgs/CommandLineCoding/projects/3) and in the [milestones](https://github.com/CommandLineCoding/Elephant/milestones).
 - Questions and ideas go in [Discussions](https://github.com/CommandLineCoding/Elephant/discussions).
+- The [website](https://elephant.commandlinecoding.in/) shows the features and the plan up to version 2.0.
+- How decisions are made and how to become a maintainer: [GOVERNANCE.md](GOVERNANCE.md). Everyone who has helped is in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 Please also read the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security issue, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
