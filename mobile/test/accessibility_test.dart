@@ -9,6 +9,7 @@ import 'package:mobile/controllers/chat/chat_connection_controller.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
 import 'package:mobile/controllers/chat/group_details_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/models/message.dart';
 import 'package:mobile/pages/auth/login_page.dart';
@@ -136,7 +137,12 @@ void main() {
             ),
           ),
         ],
-        child: MaterialApp(theme: AppThemes.getTheme(theme), home: page),
+        child: MaterialApp(
+          theme: AppThemes.getTheme(theme),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: page,
+        ),
       ),
     );
     await tester.pump(const Duration(seconds: 3));

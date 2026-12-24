@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/core/message_summary.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/broadcast_list.dart';
 import 'package:mobile/pages/new%20chat/select_contact_page.dart';
 import 'package:mobile/services/broadcast_lists.dart';
@@ -88,19 +89,16 @@ class _BroadcastPageState extends State<BroadcastPage> {
       _unsent = failed.isEmpty ? null : (text: text, to: failed.keys.toSet());
     });
     if (failed.isEmpty) {
-      showSnack(
-        context,
-        sent == 1 ? 'Sent to 1 person' : 'Sent to $sent people',
-      );
+      showSnack(context, context.l10n.broadcastSentTo(sent));
       return;
     }
     final names = list.members
         .where((m) => failed.containsKey(m.id))
-        .map((m) => m.name.isEmpty ? 'someone' : m.name)
+        .map((m) => m.name.isEmpty ? context.l10n.broadcastSomeone : m.name)
         .join(', ');
     showSnack(
       context,
-      "Couldn't send to $names: ${failed.values.first}",
+      context.l10n.broadcastSendFailed(names, failed.values.first),
       isError: true,
     );
   }
@@ -108,11 +106,9 @@ class _BroadcastPageState extends State<BroadcastPage> {
   Future<void> _delete(BroadcastList list) async {
     final ok = await confirmAction(
       context,
-      title: 'Delete "${list.name}"?',
-      message:
-          'The list goes away. Messages you already sent stay in each '
-          'person\'s chat.',
-      confirmLabel: 'Delete',
+      title: context.l10n.broadcastDeleteTitle(list.name),
+      message: context.l10n.broadcastDeleteMessage,
+      confirmLabel: context.l10n.actionDelete,
       destructive: true,
     );
     if (!ok || !mounted) return;
@@ -129,7 +125,7 @@ class _BroadcastPageState extends State<BroadcastPage> {
         if (list == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: const Center(child: Text('This list is gone.')),
+            body: Center(child: Text(context.l10n.broadcastListGone)),
           );
         }
         return Scaffold(
@@ -137,7 +133,7 @@ class _BroadcastPageState extends State<BroadcastPage> {
             title: Text(list.name),
             actions: [
               PopupMenuButton<String>(
-                tooltip: 'More',
+                tooltip: context.l10n.actionMore,
                 onSelected: (value) {
                   if (value == 'edit') {
                     Navigator.push(
@@ -150,9 +146,15 @@ class _BroadcastPageState extends State<BroadcastPage> {
                     _delete(list);
                   }
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit list')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete list')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: Text(context.l10n.broadcastEditList),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(context.l10n.broadcastDeleteList),
+                  ),
                 ],
               ),
             ],
@@ -164,17 +166,14 @@ class _BroadcastPageState extends State<BroadcastPage> {
                   padding: const EdgeInsets.all(Insets.page),
                   children: [
                     Text(
-                      'A message here goes to each person on their own, '
-                      'end-to-end encrypted. They can\'t see each other, and '
-                      'their replies come back in your chat with them.',
+                      context.l10n.broadcastIntro,
                       style: context.text.bodyMedium?.copyWith(
                         color: context.colors.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: Insets.lg),
                     Text(
-                      '${list.members.length} '
-                      '${list.members.length == 1 ? 'person' : 'people'}',
+                      context.l10n.broadcastPeopleCount(list.members.length),
                       style: context.text.titleSmall,
                     ),
                     const SizedBox(height: Insets.sm),
@@ -194,17 +193,16 @@ class _BroadcastPageState extends State<BroadcastPage> {
               if (_unsent != null)
                 MaterialBanner(
                   content: Text(
-                    'Not sent to ${_unsent!.to.length} '
-                    '${_unsent!.to.length == 1 ? 'person' : 'people'}.',
+                    context.l10n.broadcastNotSentTo(_unsent!.to.length),
                   ),
                   actions: [
                     TextButton(
                       onPressed: _sending ? null : _retry,
-                      child: const Text('Try again'),
+                      child: Text(context.l10n.actionTryAgain),
                     ),
                     TextButton(
                       onPressed: () => setState(() => _unsent = null),
-                      child: const Text('Dismiss'),
+                      child: Text(context.l10n.actionDismiss),
                     ),
                   ],
                 ),
@@ -227,13 +225,17 @@ class _BroadcastPageState extends State<BroadcastPage> {
                           maxLines: 5,
                           textCapitalization: TextCapitalization.sentences,
                           decoration: InputDecoration(
-                            hintText: 'Message to ${list.name}',
+                            hintText: context.l10n.broadcastMessageHint(
+                              list.name,
+                            ),
                           ),
                           onChanged: (_) => setState(() {}),
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Send to ${list.members.length} people',
+                        tooltip: context.l10n.broadcastSendTooltip(
+                          list.members.length,
+                        ),
                         icon: _sending
                             ? const SizedBox(
                                 width: 20,

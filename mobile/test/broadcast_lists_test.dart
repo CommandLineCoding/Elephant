@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/broadcast_list.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/models/message.dart';
@@ -237,6 +238,8 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppThemes.getTheme(ThemeType.frost),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: BroadcastPage(listId: listId),
           ),
         ),
@@ -333,6 +336,8 @@ void main() {
       Future<void> show() => tester.pumpWidget(
         MaterialApp(
           theme: AppThemes.getTheme(ThemeType.frost),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: const BroadcastListsPage(),
         ),
       );
@@ -350,6 +355,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppThemes.getTheme(ThemeType.frost),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: BroadcastListsRow(count: 2, onTap: () => tapped++),
           ),
@@ -387,6 +394,8 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppThemes.getTheme(ThemeType.frost),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Builder(
               builder: (context) => Scaffold(
                 body: TextButton(
