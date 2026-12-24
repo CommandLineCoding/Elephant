@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/providers/group_controller_provider.dart';
 import 'package:mobile/themes/theme_provider.dart';
 import 'package:mobile/widgets/app_lock_gate.dart';
@@ -234,6 +235,8 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'Elephant',
           navigatorKey: appNavigatorKey,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           debugShowCheckedModeBanner: false,
           theme: context.watch<ThemeProvider>().themeData,
           themeAnimationDuration: reduced
