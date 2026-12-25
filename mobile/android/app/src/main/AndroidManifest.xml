@@ -35,6 +35,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:label="Elephant" 
+        android:localeConfig="@xml/locales_config"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">

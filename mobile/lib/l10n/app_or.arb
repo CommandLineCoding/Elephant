@@ -21,5 +21,7 @@
   "broadcastIntro": "ଏଠାରେ ପଠାଯାଉଥିବା ମେସେଜ୍ ପ୍ରତ୍ୟେକଙ୍କ ପାଖକୁ ଅଲଗା ଅଲଗା ଯାଏ, ଏଣ୍ଡ-ଟୁ-ଏଣ୍ଡ ଏନକ୍ରିପ୍ଟେଡ୍। ସେମାନେ ପରସ୍ପରକୁ ଦେଖିପାରିବେ ନାହିଁ, ଏବଂ ସେମାନଙ୍କ ଉତ୍ତର ସେମାନଙ୍କ ସହ ଆପଣଙ୍କ ଚାଟରେ ଆସିବ।",
   "broadcastNotSentTo": "{count, plural, =1{1 ଜଣଙ୍କୁ ପଠାଯାଇନାହିଁ।} other{{count} ଜଣଙ୍କୁ ପଠାଯାଇନାହିଁ।}}",
   "broadcastMessageHint": "{name} ପାଇଁ ମେସେଜ୍",
-  "broadcastSendTooltip": "{count, plural, =1{1 ଜଣଙ୍କୁ ପଠାନ୍ତୁ} other{{count} ଜଣଙ୍କୁ ପଠାନ୍ତୁ}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 ଜଣଙ୍କୁ ପଠାନ୍ତୁ} other{{count} ଜଣଙ୍କୁ ପଠାନ୍ତୁ}}",
+  "languageTitle": "ଭାଷା",
+  "languageFollowPhone": "ଫୋନର ଭାଷା ବ୍ୟବହାର କରନ୍ତୁ"
 }

@@ -23,5 +23,8 @@
   "broadcastIntro": "ఇక్కడ పంపే మెసేజ్ ఒక్కొక్కరికీ విడిగా, ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్ట్ అయి వెళ్తుంది. వాళ్లు ఒకరినొకరు చూడలేరు, వాళ్ల రిప్లైలు వాళ్లతో మీ చాట్‌లోనే వస్తాయి.",
   "broadcastNotSentTo": "{count, plural, =1{1 వ్యక్తికి పంపబడలేదు.} other{{count} మందికి పంపబడలేదు.}}",
   "broadcastMessageHint": "{name} కి మెసేజ్",
-  "broadcastSendTooltip": "{count, plural, =1{1 వ్యక్తికి పంపు} other{{count} మందికి పంపు}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 వ్యక్తికి పంపు} other{{count} మందికి పంపు}}",
+
+  "languageTitle": "భాష",
+  "languageFollowPhone": "ఫోన్ భాషను ఉపయోగించు"
 }

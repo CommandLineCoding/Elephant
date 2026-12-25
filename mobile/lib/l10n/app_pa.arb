@@ -23,5 +23,8 @@
   "broadcastIntro": "ਇੱਥੇ ਭੇਜਿਆ ਸੁਨੇਹਾ ਹਰ ਵਿਅਕਤੀ ਨੂੰ ਵੱਖਰਾ ਜਾਂਦਾ ਹੈ, ਐਂਡ-ਟੂ-ਐਂਡ ਇਨਕ੍ਰਿਪਟਡ। ਉਹ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਨਹੀਂ ਦੇਖ ਸਕਦੇ, ਅਤੇ ਉਨ੍ਹਾਂ ਦੇ ਜਵਾਬ ਉਨ੍ਹਾਂ ਨਾਲ ਤੁਹਾਡੀ ਚੈਟ ਵਿੱਚ ਆਉਂਦੇ ਹਨ।",
   "broadcastNotSentTo": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ।} other{{count} ਲੋਕਾਂ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ।}}",
   "broadcastMessageHint": "{name} ਨੂੰ ਸੁਨੇਹਾ",
-  "broadcastSendTooltip": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਭੇਜੋ} other{{count} ਲੋਕਾਂ ਨੂੰ ਭੇਜੋ}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਭੇਜੋ} other{{count} ਲੋਕਾਂ ਨੂੰ ਭੇਜੋ}}",
+
+  "languageTitle": "ਭਾਸ਼ਾ",
+  "languageFollowPhone": "ਫ਼ੋਨ ਦੀ ਭਾਸ਼ਾ ਵਰਤੋ"
 }

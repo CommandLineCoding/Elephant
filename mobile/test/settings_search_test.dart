@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/pages/settings/settings_page.dart';
 import 'package:mobile/widgets/ui/components.dart';
@@ -26,6 +27,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => AuthState()),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: const Scaffold(body: SettingsPage(embedded: true)),
         ),

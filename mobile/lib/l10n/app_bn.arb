@@ -23,5 +23,8 @@
   "broadcastIntro": "এখান থেকে পাঠানো মেসেজ প্রত্যেকের কাছে আলাদা করে যায়, এন্ড-টু-এন্ড এনক্রিপ্টেড। কেউ কাউকে দেখতে পায় না, আর তাদের উত্তর আসে তাদের সাথে আপনার চ্যাটে।",
   "broadcastNotSentTo": "{count, plural, =1{1 জনকে পাঠানো যায়নি।} other{{count} জনকে পাঠানো যায়নি।}}",
   "broadcastMessageHint": "{name}-এ মেসেজ",
-  "broadcastSendTooltip": "{count, plural, =1{1 জনকে পাঠান} other{{count} জনকে পাঠান}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 জনকে পাঠান} other{{count} জনকে পাঠান}}",
+
+  "languageTitle": "ভাষা",
+  "languageFollowPhone": "ফোনের ভাষা ব্যবহার করুন"
 }

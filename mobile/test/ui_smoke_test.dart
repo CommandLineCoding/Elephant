@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/chat_connection_controller.dart';
@@ -113,7 +114,11 @@ void main() {
             ),
           ),
         ],
-        child: MaterialApp(theme: AppThemes.getTheme(theme), home: page),
+        child: MaterialApp(
+          theme: AppThemes.getTheme(theme),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: page,
+        ),
       ),
     );
     await tester.pump(const Duration(seconds: 2));

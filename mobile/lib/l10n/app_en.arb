@@ -114,5 +114,14 @@
     "placeholders": {
       "count": {"type": "int"}
     }
+  },
+
+  "languageTitle": "Language",
+  "@languageTitle": {
+    "description": "Name of the setting that picks the language the app is shown in, and title of its dialog."
+  },
+  "languageFollowPhone": "Use the phone's language",
+  "@languageFollowPhone": {
+    "description": "Choice in the language setting that makes the app follow the phone's language instead of a language picked here."
   }
 }
