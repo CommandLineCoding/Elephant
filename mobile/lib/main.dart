@@ -1,5 +1,7 @@
 import 'core/device_notice.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -43,6 +45,7 @@ import 'pages/call/group_call_page.dart';
 import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
 import 'services/group_encryption.dart';
+import 'services/language_settings.dart';
 import 'services/motion_settings.dart';
 import 'services/proxy_settings.dart';
 import 'services/group_keys_wiring.dart';
@@ -68,6 +71,7 @@ Future<void> main(List<String> args) async {
   await PrivacySettings.instance.loadLocal();
   await ChatAppearance.instance.load();
   await MotionSettings.instance.load();
+  await LanguageSettings.instance.load();
 
   final themeProvider = ThemeProvider();
   await themeProvider.load();
@@ -226,7 +230,10 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MotionSettings.instance,
+      listenable: Listenable.merge([
+        MotionSettings.instance,
+        LanguageSettings.instance,
+      ]),
       builder: (context, _) {
         final phoneAsks = WidgetsBinding
             .instance
@@ -237,6 +244,7 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'Elephant',
           navigatorKey: appNavigatorKey,
+          locale: LanguageSettings.instance.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           debugShowCheckedModeBanner: false,

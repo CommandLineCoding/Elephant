@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
 import 'package:mobile/services/app_lock.dart';
 import 'package:mobile/services/panic_wipe.dart';
@@ -231,6 +232,7 @@ void main() {
       final wipes = <String>[];
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: AppLockGate(
             lock: lock,
@@ -332,6 +334,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: const PrivacySecuritySettingsPage(),
           ),
@@ -389,6 +392,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: PrivacySecuritySettingsPage(
               wipe: (_) async {

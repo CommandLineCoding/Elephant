@@ -19,6 +19,8 @@ import 'package:mobile/widgets/ui/avatar.dart';
 import 'package:mobile/widgets/ui/components.dart';
 import 'package:mobile/widgets/ui/feedback.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
+import 'package:mobile/l10n/l10n.dart';
+import 'package:mobile/pages/settings/language_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -201,6 +203,14 @@ class _SettingsPageState extends State<SettingsPage> {
             : palette.name,
         keywords: const ['theme', 'dark', 'light', 'colour', 'color', 'font'],
         onTap: () => _push(context, const AppearanceSettings()),
+      ),
+      _Entry(
+        group: 'Account',
+        icon: Icons.translate_rounded,
+        title: context.l10n.languageTitle,
+        subtitle: languageSubtitle(context),
+        keywords: const ['language', 'translate', 'hindi', 'bengali', 'tamil'],
+        onTap: () => chooseLanguage(context),
       ),
       _Entry(
         group: 'Privacy and safety',

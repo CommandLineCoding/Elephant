@@ -23,5 +23,8 @@
   "broadcastIntro": "इथला मेसेज प्रत्येकाला वेगवेगळा, एंड-टू-एंड एन्क्रिप्टेड जातो. ते एकमेकांना दिसत नाहीत, आणि त्यांची उत्तरे तुमच्या त्यांच्यासोबतच्या चॅटमध्ये येतात.",
   "broadcastNotSentTo": "{count, plural, =1{1 व्यक्तीला पाठवला नाही.} other{{count} लोकांना पाठवला नाही.}}",
   "broadcastMessageHint": "{name} ला मेसेज",
-  "broadcastSendTooltip": "{count, plural, =1{1 व्यक्तीला पाठवा} other{{count} लोकांना पाठवा}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 व्यक्तीला पाठवा} other{{count} लोकांना पाठवा}}",
+
+  "languageTitle": "भाषा",
+  "languageFollowPhone": "फोनची भाषा वापरा"
 }

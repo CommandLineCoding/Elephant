@@ -23,5 +23,8 @@
   "broadcastIntro": "இங்கே அனுப்பும் செய்தி ஒவ்வொருவருக்கும் தனித்தனியாக, எண்ட்-டு-எண்ட் என்க்ரிப்ட் செய்யப்பட்டுச் செல்லும். அவர்கள் ஒருவரையொருவர் பார்க்க முடியாது. அவர்களின் பதில்கள் அவர்களுடனான உங்கள் சாட்டில் வரும்.",
   "broadcastNotSentTo": "{count, plural, =1{1 நபருக்கு அனுப்பப்படவில்லை.} other{{count} நபர்களுக்கு அனுப்பப்படவில்லை.}}",
   "broadcastMessageHint": "{name}-க்குச் செய்தி",
-  "broadcastSendTooltip": "{count, plural, =1{1 நபருக்கு அனுப்பு} other{{count} நபர்களுக்கு அனுப்பு}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 நபருக்கு அனுப்பு} other{{count} நபர்களுக்கு அனுப்பு}}",
+
+  "languageTitle": "மொழி",
+  "languageFollowPhone": "ஃபோனின் மொழியைப் பயன்படுத்து"
 }

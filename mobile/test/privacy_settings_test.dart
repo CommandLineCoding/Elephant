@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/app_localizations.dart';
 import 'package:mobile/pages/settings/privacy_security.dart';
 import 'package:mobile/services/privacy_settings.dart';
 import 'package:mobile/services/ws_service.dart';
@@ -176,6 +177,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: Scaffold(
               body: DeliveryTick(
@@ -233,6 +235,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: const PrivacySecuritySettingsPage(),
           ),
@@ -280,6 +283,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: const PrivacySecuritySettingsPage(),
           ),

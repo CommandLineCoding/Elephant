@@ -23,5 +23,8 @@
   "broadcastIntro": "ഇവിടെ അയയ്ക്കുന്ന മെസേജ് ഓരോരുത്തർക്കും വെവ്വേറെ, എൻഡ്-ടു-എൻഡ് എൻക്രിപ്റ്റ് ചെയ്ത് എത്തും. അവർക്ക് പരസ്പരം കാണാനാകില്ല, മറുപടികൾ അവരുമായുള്ള നിങ്ങളുടെ ചാറ്റിൽ തന്നെ വരും.",
   "broadcastNotSentTo": "{count, plural, =1{ഒരാൾക്ക് അയയ്ക്കാനായില്ല.} other{{count} പേർക്ക് അയയ്ക്കാനായില്ല.}}",
   "broadcastMessageHint": "{name}-ലേക്ക് മെസേജ്",
-  "broadcastSendTooltip": "{count, plural, =1{ഒരാൾക്ക് അയയ്ക്കുക} other{{count} പേർക്ക് അയയ്ക്കുക}}"
+  "broadcastSendTooltip": "{count, plural, =1{ഒരാൾക്ക് അയയ്ക്കുക} other{{count} പേർക്ക് അയയ്ക്കുക}}",
+
+  "languageTitle": "ഭാഷ",
+  "languageFollowPhone": "ഫോണിന്റെ ഭാഷ ഉപയോഗിക്കുക"
 }

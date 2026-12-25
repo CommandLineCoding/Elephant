@@ -23,5 +23,8 @@
   "broadcastIntro": "ಇಲ್ಲಿ ಕಳುಹಿಸುವ ಸಂದೇಶ ಪ್ರತಿಯೊಬ್ಬರಿಗೂ ಪ್ರತ್ಯೇಕವಾಗಿ, ಎಂಡ್-ಟು-ಎಂಡ್ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿ ಹೋಗುತ್ತದೆ. ಅವರಿಗೆ ಒಬ್ಬರನ್ನೊಬ್ಬರು ಕಾಣುವುದಿಲ್ಲ, ಮತ್ತು ಅವರ ಉತ್ತರಗಳು ಅವರೊಂದಿಗಿನ ನಿಮ್ಮ ಚಾಟ್‌ಗೆ ಬರುತ್ತವೆ.",
   "broadcastNotSentTo": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಲಾಗಿಲ್ಲ.} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಲಾಗಿಲ್ಲ.}}",
   "broadcastMessageHint": "{name} ಪಟ್ಟಿಗೆ ಸಂದೇಶ",
-  "broadcastSendTooltip": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಿ} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಿ}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಿ} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಿ}}",
+
+  "languageTitle": "ಭಾಷೆ",
+  "languageFollowPhone": "ಫೋನ್‌ನ ಭಾಷೆಯನ್ನು ಬಳಸಿ"
 }

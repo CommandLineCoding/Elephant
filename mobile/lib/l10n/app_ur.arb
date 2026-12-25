@@ -23,5 +23,8 @@
   "broadcastIntro": "یہاں بھیجا گیا میسج ہر شخص کو الگ سے جاتا ہے، اینڈ ٹو اینڈ انکرپٹڈ۔ وہ ایک دوسرے کو نہیں دیکھ سکتے، اور ان کے جواب آپ کی ان کے ساتھ والی چیٹ میں آتے ہیں۔",
   "broadcastNotSentTo": "{count, plural, =1{1 شخص کو نہیں بھیجا گیا۔} other{{count} لوگوں کو نہیں بھیجا گیا۔}}",
   "broadcastMessageHint": "{name} کو میسج",
-  "broadcastSendTooltip": "{count, plural, =1{1 شخص کو بھیجیں} other{{count} لوگوں کو بھیجیں}}"
+  "broadcastSendTooltip": "{count, plural, =1{1 شخص کو بھیجیں} other{{count} لوگوں کو بھیجیں}}",
+
+  "languageTitle": "زبان",
+  "languageFollowPhone": "فون کی زبان استعمال کریں"
 }
