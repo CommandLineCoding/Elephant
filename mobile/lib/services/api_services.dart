@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:mobile/services/push/call_notifications.dart';
 import '../core/constants.dart';
 import 'auth_service.dart';
+import 'proxy_settings.dart';
 
 /// A call ringing for us while the app wasn't connected.
 class PendingCall {
@@ -48,10 +49,12 @@ class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
 
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 20),
+  final Dio _dio = ProxySettings.instance.route(
+    Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 20),
+      ),
     ),
   );
   final AuthService _auth = AuthService();

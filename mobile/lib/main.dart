@@ -43,6 +43,7 @@ import 'widgets/adaptive_shell.dart';
 import 'services/calls/call_wiring.dart';
 import 'services/group_encryption.dart';
 import 'services/motion_settings.dart';
+import 'services/proxy_settings.dart';
 import 'services/group_keys_wiring.dart';
 import 'widgets/ui/feedback.dart';
 
@@ -52,6 +53,7 @@ final appNavigatorKey = GlobalKey<NavigatorState>();
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Env.init();
+  await ProxySettings.instance.load();
   await AuthService().initTokens();
   await PushService.instance.init(args);
 
