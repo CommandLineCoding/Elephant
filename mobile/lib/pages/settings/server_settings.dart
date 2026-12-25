@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
+import 'package:mobile/services/proxy_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile/core/constants.dart';
@@ -70,12 +72,19 @@ class _ServerSettingsFormState extends State<_ServerSettingsForm> {
         tls: _tls,
         path: '/api/health',
       );
-      final res = await Dio(
+      final dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 6),
           receiveTimeout: const Duration(seconds: 6),
         ),
-      ).get(url);
+      );
+      final client = ProxySettings.instance.httpClient();
+      if (client != null) {
+        dio.httpClientAdapter = IOHttpClientAdapter(
+          createHttpClient: () => client,
+        );
+      }
+      final res = await dio.get(url);
       final up = res.data is Map && res.data['data']?['postgres'] == 'up';
       setState(() => _health = up ? _Health.up : _Health.dbDown);
     } on DioException catch (e) {

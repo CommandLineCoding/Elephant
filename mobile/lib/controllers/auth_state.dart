@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:mobile/controllers/linking_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:mobile/services/proxy_settings.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/blocked_users.dart';
@@ -84,10 +85,12 @@ class AuthState extends ChangeNotifier {
   AuthState({@visibleForTesting Dio? healthClient})
     : _healthClient =
           healthClient ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 6),
-              receiveTimeout: const Duration(seconds: 6),
+          ProxySettings.instance.route(
+            Dio(
+              BaseOptions(
+                connectTimeout: const Duration(seconds: 6),
+                receiveTimeout: const Duration(seconds: 6),
+              ),
             ),
           ) {
     AuthService.onSessionExpired = logoutSilently;

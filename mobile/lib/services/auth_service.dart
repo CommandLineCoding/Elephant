@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../core/constants.dart';
 import 'device_name.dart';
+import 'proxy_settings.dart';
 
 /// Thrown when the server rejects the refresh token, i.e. the session is over.
 class SessionExpiredException implements Exception {
@@ -13,10 +14,12 @@ class SessionExpiredException implements Exception {
 }
 
 class AuthService {
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 20),
+  final Dio _dio = ProxySettings.instance.route(
+    Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 20),
+      ),
     ),
   );
   final FlutterSecureStorage _storage = const FlutterSecureStorage();

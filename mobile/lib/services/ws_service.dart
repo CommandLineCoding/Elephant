@@ -5,6 +5,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../core/constants.dart';
 import 'privacy_settings.dart';
+import 'proxy_settings.dart';
 
 /// WebSocket link to `/api/ws`.
 ///
@@ -34,6 +35,7 @@ class WebSocketService {
         wsUrl,
         pingInterval: const Duration(seconds: 25),
         connectTimeout: const Duration(seconds: 10),
+        customClient: ProxySettings.instance.httpClient(),
       );
       await _channel!.ready;
 

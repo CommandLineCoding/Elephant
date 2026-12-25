@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/link_preview.dart';
 import 'package:mobile/pages/settings/accounts.dart' show panicWipe;
 import 'package:mobile/pages/settings/blocked_users.dart';
+import 'package:mobile/pages/settings/proxy_section.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/app_lock.dart';
 import 'package:mobile/services/panic_wipe.dart';
@@ -265,6 +266,7 @@ class _PrivacySecuritySettingsPageState
                 ),
               ],
             ),
+            const ProxySection(),
             const SectionLabel('On this phone'),
             Section(
               children: [
