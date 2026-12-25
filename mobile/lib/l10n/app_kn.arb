@@ -1,0 +1,27 @@
+{
+  "@@locale": "kn",
+
+  "actionDelete": "ಅಳಿಸಿ",
+  "actionDismiss": "ಮುಚ್ಚಿ",
+  "actionMore": "ಇನ್ನಷ್ಟು",
+  "actionTryAgain": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
+
+  "broadcastListsTitle": "ಬ್ರಾಡ್‌ಕಾಸ್ಟ್ ಪಟ್ಟಿಗಳು",
+  "broadcastListsRowLabel": "ಬ್ರಾಡ್‌ಕಾಸ್ಟ್ ಪಟ್ಟಿಗಳು, {count}",
+  "broadcastNewTooltip": "ಹೊಸ ಬ್ರಾಡ್‌ಕಾಸ್ಟ್",
+  "broadcastListsEmptyTitle": "ಬ್ರಾಡ್‌ಕಾಸ್ಟ್ ಪಟ್ಟಿಗಳಿಲ್ಲ",
+  "broadcastListsEmptyMessage": "ಒಂದೇ ಸಂದೇಶವನ್ನು ಹಲವರಿಗೆ, ಪ್ರತಿಯೊಬ್ಬರಿಗೂ ಪ್ರತ್ಯೇಕವಾಗಿ ಕಳುಹಿಸಲು ಒಂದು ಪಟ್ಟಿ ಮಾಡಿ.",
+  "broadcastPeopleCount": "{count, plural, =1{1 ವ್ಯಕ್ತಿ} other{{count} ಜನ}}",
+  "broadcastSentTo": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ}}",
+  "broadcastSomeone": "ಯಾರೋ ಒಬ್ಬರು",
+  "broadcastSendFailed": "{names} ಅವರಿಗೆ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ: {error}",
+  "broadcastDeleteTitle": "\"{name}\" ಅಳಿಸಬೇಕೆ?",
+  "broadcastDeleteMessage": "ಪಟ್ಟಿ ಅಳಿಸಿಹೋಗುತ್ತದೆ. ನೀವು ಈಗಾಗಲೇ ಕಳುಹಿಸಿದ ಸಂದೇಶಗಳು ಪ್ರತಿಯೊಬ್ಬರ ಚಾಟ್‌ನಲ್ಲಿ ಹಾಗೆಯೇ ಇರುತ್ತವೆ.",
+  "broadcastListGone": "ಈ ಪಟ್ಟಿಯನ್ನು ಅಳಿಸಲಾಗಿದೆ.",
+  "broadcastEditList": "ಪಟ್ಟಿ ಎಡಿಟ್ ಮಾಡಿ",
+  "broadcastDeleteList": "ಪಟ್ಟಿ ಅಳಿಸಿ",
+  "broadcastIntro": "ಇಲ್ಲಿ ಕಳುಹಿಸುವ ಸಂದೇಶ ಪ್ರತಿಯೊಬ್ಬರಿಗೂ ಪ್ರತ್ಯೇಕವಾಗಿ, ಎಂಡ್-ಟು-ಎಂಡ್ ಎನ್‌ಕ್ರಿಪ್ಟ್ ಆಗಿ ಹೋಗುತ್ತದೆ. ಅವರಿಗೆ ಒಬ್ಬರನ್ನೊಬ್ಬರು ಕಾಣುವುದಿಲ್ಲ, ಮತ್ತು ಅವರ ಉತ್ತರಗಳು ಅವರೊಂದಿಗಿನ ನಿಮ್ಮ ಚಾಟ್‌ಗೆ ಬರುತ್ತವೆ.",
+  "broadcastNotSentTo": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಲಾಗಿಲ್ಲ.} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಲಾಗಿಲ್ಲ.}}",
+  "broadcastMessageHint": "{name} ಪಟ್ಟಿಗೆ ಸಂದೇಶ",
+  "broadcastSendTooltip": "{count, plural, =1{1 ವ್ಯಕ್ತಿಗೆ ಕಳುಹಿಸಿ} other{{count} ಜನರಿಗೆ ಕಳುಹಿಸಿ}}"
+}

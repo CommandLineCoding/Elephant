@@ -1,0 +1,27 @@
+{
+  "@@locale": "ta",
+
+  "actionDelete": "நீக்கு",
+  "actionDismiss": "மூடு",
+  "actionMore": "மேலும்",
+  "actionTryAgain": "மீண்டும் முயல்க",
+
+  "broadcastListsTitle": "ஒளிபரப்புப் பட்டியல்கள்",
+  "broadcastListsRowLabel": "ஒளிபரப்புப் பட்டியல்கள், {count}",
+  "broadcastNewTooltip": "புதிய ஒளிபரப்பு",
+  "broadcastListsEmptyTitle": "ஒளிபரப்புப் பட்டியல்கள் இல்லை",
+  "broadcastListsEmptyMessage": "ஒரே செய்தியைப் பலருக்குத் தனித்தனியாக அனுப்ப ஒரு பட்டியலை உருவாக்குங்கள்.",
+  "broadcastPeopleCount": "{count, plural, =1{1 நபர்} other{{count} நபர்கள்}}",
+  "broadcastSentTo": "{count, plural, =1{1 நபருக்கு அனுப்பப்பட்டது} other{{count} நபர்களுக்கு அனுப்பப்பட்டது}}",
+  "broadcastSomeone": "ஒருவர்",
+  "broadcastSendFailed": "{names}-க்கு அனுப்ப முடியவில்லை: {error}",
+  "broadcastDeleteTitle": "\"{name}\"-ஐ நீக்கவா?",
+  "broadcastDeleteMessage": "பட்டியல் நீக்கப்படும். ஏற்கெனவே அனுப்பிய செய்திகள் ஒவ்வொருவரின் சாட்டிலும் அப்படியே இருக்கும்.",
+  "broadcastListGone": "இந்தப் பட்டியல் நீக்கப்பட்டுவிட்டது.",
+  "broadcastEditList": "பட்டியலைத் திருத்து",
+  "broadcastDeleteList": "பட்டியலை நீக்கு",
+  "broadcastIntro": "இங்கே அனுப்பும் செய்தி ஒவ்வொருவருக்கும் தனித்தனியாக, எண்ட்-டு-எண்ட் என்க்ரிப்ட் செய்யப்பட்டுச் செல்லும். அவர்கள் ஒருவரையொருவர் பார்க்க முடியாது. அவர்களின் பதில்கள் அவர்களுடனான உங்கள் சாட்டில் வரும்.",
+  "broadcastNotSentTo": "{count, plural, =1{1 நபருக்கு அனுப்பப்படவில்லை.} other{{count} நபர்களுக்கு அனுப்பப்படவில்லை.}}",
+  "broadcastMessageHint": "{name}-க்குச் செய்தி",
+  "broadcastSendTooltip": "{count, plural, =1{1 நபருக்கு அனுப்பு} other{{count} நபர்களுக்கு அனுப்பு}}"
+}

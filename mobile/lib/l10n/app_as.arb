@@ -1,0 +1,27 @@
+{
+  "@@locale": "as",
+
+  "actionDelete": "মচক",
+  "actionDismiss": "আঁতৰাওক",
+  "actionMore": "অধিক",
+  "actionTryAgain": "আকৌ চেষ্টা কৰক",
+
+  "broadcastListsTitle": "ব্ৰডকাষ্ট তালিকা",
+  "broadcastListsRowLabel": "ব্ৰডকাষ্ট তালিকা, {count}",
+  "broadcastNewTooltip": "নতুন ব্ৰডকাষ্ট",
+  "broadcastListsEmptyTitle": "কোনো ব্ৰডকাষ্ট তালিকা নাই",
+  "broadcastListsEmptyMessage": "এখন তালিকা বনাই এটা বাৰ্তা কেইবাজনলৈকো পঠিয়াওক, প্ৰত্যেকে বেলেগে বেলেগে পাব।",
+  "broadcastPeopleCount": "{count, plural, =1{1 জন ব্যক্তি} other{{count} জন ব্যক্তি}}",
+  "broadcastSentTo": "{count, plural, =1{1 জনলৈ পঠিওৱা হ'ল} other{{count} জনলৈ পঠিওৱা হ'ল}}",
+  "broadcastSomeone": "কোনোবা",
+  "broadcastSendFailed": "{names}-লৈ পঠিয়াব পৰা নগ'ল: {error}",
+  "broadcastDeleteTitle": "\"{name}\" মচিবনে?",
+  "broadcastDeleteMessage": "তালিকাখন মচ খাব। আপুনি আগতে পঠিওৱা বাৰ্তাবোৰ প্ৰত্যেকৰ চেটত থাকি যাব।",
+  "broadcastListGone": "এই তালিকাখন আৰু নাই।",
+  "broadcastEditList": "তালিকা সম্পাদনা কৰক",
+  "broadcastDeleteList": "তালিকা মচক",
+  "broadcastIntro": "ইয়াত পঠিওৱা বাৰ্তা প্ৰত্যেকৰ ওচৰলৈ বেলেগে বেলেগে যায়, এণ্ড-টু-এণ্ড এনক্ৰিপ্টেড হৈ। তেওঁলোকে ইজনে সিজনক দেখা নাপায়, আৰু তেওঁলোকৰ উত্তৰ তেওঁলোকৰ সৈতে আপোনাৰ চেটতে আহিব।",
+  "broadcastNotSentTo": "{count, plural, =1{1 জনলৈ পঠিওৱা নহ'ল।} other{{count} জনলৈ পঠিওৱা নহ'ল।}}",
+  "broadcastMessageHint": "{name}-লৈ বাৰ্তা",
+  "broadcastSendTooltip": "{count, plural, =1{1 জনলৈ পঠিয়াওক} other{{count} জনলৈ পঠিয়াওক}}"
+}

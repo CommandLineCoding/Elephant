@@ -1,0 +1,27 @@
+{
+  "@@locale": "hi",
+
+  "actionDelete": "डिलीट करें",
+  "actionDismiss": "बंद करें",
+  "actionMore": "और",
+  "actionTryAgain": "फिर से कोशिश करें",
+
+  "broadcastListsTitle": "ब्रॉडकास्ट लिस्ट",
+  "broadcastListsRowLabel": "ब्रॉडकास्ट लिस्ट, {count}",
+  "broadcastNewTooltip": "नया ब्रॉडकास्ट",
+  "broadcastListsEmptyTitle": "कोई ब्रॉडकास्ट लिस्ट नहीं",
+  "broadcastListsEmptyMessage": "लिस्ट बनाएं और एक ही मैसेज कई लोगों को भेजें, हर किसी को अलग से।",
+  "broadcastPeopleCount": "{count, plural, =1{1 व्यक्ति} other{{count} लोग}}",
+  "broadcastSentTo": "{count, plural, =1{1 व्यक्ति को भेजा गया} other{{count} लोगों को भेजा गया}}",
+  "broadcastSomeone": "एक व्यक्ति",
+  "broadcastSendFailed": "{names} को भेजा नहीं जा सका: {error}",
+  "broadcastDeleteTitle": "\"{name}\" डिलीट करें?",
+  "broadcastDeleteMessage": "लिस्ट हट जाएगी। आपके भेजे हुए मैसेज हर व्यक्ति की चैट में बने रहेंगे।",
+  "broadcastListGone": "यह लिस्ट अब मौजूद नहीं है।",
+  "broadcastEditList": "लिस्ट एडिट करें",
+  "broadcastDeleteList": "लिस्ट डिलीट करें",
+  "broadcastIntro": "यहाँ भेजा गया मैसेज हर व्यक्ति को अलग से जाता है, एंड-टू-एंड एन्क्रिप्टेड। वे एक-दूसरे को नहीं देख सकते, और उनके जवाब उनके साथ आपकी चैट में आते हैं।",
+  "broadcastNotSentTo": "{count, plural, =1{1 व्यक्ति को नहीं भेजा गया।} other{{count} लोगों को नहीं भेजा गया।}}",
+  "broadcastMessageHint": "{name} को मैसेज",
+  "broadcastSendTooltip": "{count, plural, =1{1 व्यक्ति को भेजें} other{{count} लोगों को भेजें}}"
+}
