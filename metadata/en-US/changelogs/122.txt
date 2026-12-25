@@ -1,4 +1,2 @@
 - Messages are padded before they're encrypted, so the server learns less from their size
-- New: connect through a SOCKS proxy such as Orbot (Privacy & security, Network). Calls may still connect directly
-- Privacy settings per person, a privacy sheet in each chat, and a privacy dashboard with a checkup
-- Notification pings now arrive with a small random delay
+- New: connect through a SOCKS proxy such as Orbot (Privacy & security, Network). It's off by default, and calls may still connect directly
