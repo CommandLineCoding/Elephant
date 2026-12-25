@@ -1,0 +1,27 @@
+{
+  "@@locale": "ne",
+
+  "actionDelete": "मेटाउनुहोस्",
+  "actionDismiss": "हटाउनुहोस्",
+  "actionMore": "थप",
+  "actionTryAgain": "फेरि प्रयास गर्नुहोस्",
+
+  "broadcastListsTitle": "ब्रोडकास्ट सूचीहरू",
+  "broadcastListsRowLabel": "ब्रोडकास्ट सूचीहरू, {count}",
+  "broadcastNewTooltip": "नयाँ ब्रोडकास्ट",
+  "broadcastListsEmptyTitle": "कुनै ब्रोडकास्ट सूची छैन",
+  "broadcastListsEmptyMessage": "धेरै जनालाई एउटै सन्देश छुट्टाछुट्टै पठाउन सूची बनाउनुहोस्।",
+  "broadcastPeopleCount": "{count, plural, =1{1 जना} other{{count} जना}}",
+  "broadcastSentTo": "{count, plural, =1{1 जनालाई पठाइयो} other{{count} जनालाई पठाइयो}}",
+  "broadcastSomeone": "कोही",
+  "broadcastSendFailed": "{names} लाई पठाउन सकिएन: {error}",
+  "broadcastDeleteTitle": "\"{name}\" मेटाउने?",
+  "broadcastDeleteMessage": "सूची हट्नेछ। तपाईंले पठाइसकेका सन्देशहरू हरेक व्यक्तिको च्याटमा रहिरहनेछन्।",
+  "broadcastListGone": "यो सूची अब छैन।",
+  "broadcastEditList": "सूची सम्पादन गर्नुहोस्",
+  "broadcastDeleteList": "सूची मेटाउनुहोस्",
+  "broadcastIntro": "यहाँबाट पठाएको सन्देश हरेक व्यक्तिकहाँ छुट्टाछुट्टै, एन्ड-टु-एन्ड इन्क्रिप्टेड भएर जान्छ। उनीहरूले एकअर्कालाई देख्न सक्दैनन्, र उनीहरूका जवाफहरू उनीहरूसँगको तपाईंको च्याटमा आउँछन्।",
+  "broadcastNotSentTo": "{count, plural, =1{1 जनालाई पठाइएन।} other{{count} जनालाई पठाइएन।}}",
+  "broadcastMessageHint": "{name} लाई सन्देश",
+  "broadcastSendTooltip": "{count, plural, =1{1 जनालाई पठाउनुहोस्} other{{count} जनालाई पठाउनुहोस्}}"
+}

@@ -1,0 +1,27 @@
+{
+  "@@locale": "pa",
+
+  "actionDelete": "ਮਿਟਾਓ",
+  "actionDismiss": "ਬੰਦ ਕਰੋ",
+  "actionMore": "ਹੋਰ",
+  "actionTryAgain": "ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
+
+  "broadcastListsTitle": "ਬ੍ਰੌਡਕਾਸਟ ਸੂਚੀਆਂ",
+  "broadcastListsRowLabel": "ਬ੍ਰੌਡਕਾਸਟ ਸੂਚੀਆਂ, {count}",
+  "broadcastNewTooltip": "ਨਵਾਂ ਬ੍ਰੌਡਕਾਸਟ",
+  "broadcastListsEmptyTitle": "ਕੋਈ ਬ੍ਰੌਡਕਾਸਟ ਸੂਚੀ ਨਹੀਂ",
+  "broadcastListsEmptyMessage": "ਸੂਚੀ ਬਣਾਓ ਅਤੇ ਇੱਕੋ ਸੁਨੇਹਾ ਕਈ ਲੋਕਾਂ ਨੂੰ ਵੱਖ-ਵੱਖ ਭੇਜੋ।",
+  "broadcastPeopleCount": "{count, plural, =1{1 ਵਿਅਕਤੀ} other{{count} ਲੋਕ}}",
+  "broadcastSentTo": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਭੇਜਿਆ} other{{count} ਲੋਕਾਂ ਨੂੰ ਭੇਜਿਆ}}",
+  "broadcastSomeone": "ਅਣਜਾਣ",
+  "broadcastSendFailed": "{names} ਨੂੰ ਨਹੀਂ ਭੇਜ ਸਕੇ: {error}",
+  "broadcastDeleteTitle": "\"{name}\" ਨੂੰ ਮਿਟਾਉਣਾ ਹੈ?",
+  "broadcastDeleteMessage": "ਸੂਚੀ ਹਟ ਜਾਵੇਗੀ। ਜੋ ਸੁਨੇਹੇ ਤੁਸੀਂ ਭੇਜ ਚੁੱਕੇ ਹੋ, ਉਹ ਹਰ ਵਿਅਕਤੀ ਦੀ ਚੈਟ ਵਿੱਚ ਰਹਿਣਗੇ।",
+  "broadcastListGone": "ਇਹ ਸੂਚੀ ਹੁਣ ਨਹੀਂ ਰਹੀ।",
+  "broadcastEditList": "ਸੂਚੀ ਸੋਧੋ",
+  "broadcastDeleteList": "ਸੂਚੀ ਮਿਟਾਓ",
+  "broadcastIntro": "ਇੱਥੇ ਭੇਜਿਆ ਸੁਨੇਹਾ ਹਰ ਵਿਅਕਤੀ ਨੂੰ ਵੱਖਰਾ ਜਾਂਦਾ ਹੈ, ਐਂਡ-ਟੂ-ਐਂਡ ਇਨਕ੍ਰਿਪਟਡ। ਉਹ ਇੱਕ-ਦੂਜੇ ਨੂੰ ਨਹੀਂ ਦੇਖ ਸਕਦੇ, ਅਤੇ ਉਨ੍ਹਾਂ ਦੇ ਜਵਾਬ ਉਨ੍ਹਾਂ ਨਾਲ ਤੁਹਾਡੀ ਚੈਟ ਵਿੱਚ ਆਉਂਦੇ ਹਨ।",
+  "broadcastNotSentTo": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ।} other{{count} ਲੋਕਾਂ ਨੂੰ ਨਹੀਂ ਭੇਜਿਆ ਗਿਆ।}}",
+  "broadcastMessageHint": "{name} ਨੂੰ ਸੁਨੇਹਾ",
+  "broadcastSendTooltip": "{count, plural, =1{1 ਵਿਅਕਤੀ ਨੂੰ ਭੇਜੋ} other{{count} ਲੋਕਾਂ ਨੂੰ ਭੇਜੋ}}"
+}

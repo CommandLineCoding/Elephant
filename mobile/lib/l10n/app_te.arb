@@ -1,0 +1,27 @@
+{
+  "@@locale": "te",
+
+  "actionDelete": "తొలగించు",
+  "actionDismiss": "మూసివేయి",
+  "actionMore": "మరిన్ని",
+  "actionTryAgain": "మళ్లీ ప్రయత్నించు",
+
+  "broadcastListsTitle": "బ్రాడ్‌కాస్ట్ లిస్ట్‌లు",
+  "broadcastListsRowLabel": "బ్రాడ్‌కాస్ట్ లిస్ట్‌లు, {count}",
+  "broadcastNewTooltip": "కొత్త బ్రాడ్‌కాస్ట్",
+  "broadcastListsEmptyTitle": "బ్రాడ్‌కాస్ట్ లిస్ట్‌లు లేవు",
+  "broadcastListsEmptyMessage": "ఒకే మెసేజ్‌ను చాలా మందికి, ఒక్కొక్కరికీ విడిగా పంపడానికి ఒక లిస్ట్ చేయండి.",
+  "broadcastPeopleCount": "{count, plural, =1{1 వ్యక్తి} other{{count} మంది}}",
+  "broadcastSentTo": "{count, plural, =1{1 వ్యక్తికి పంపబడింది} other{{count} మందికి పంపబడింది}}",
+  "broadcastSomeone": "ఎవరో ఒకరు",
+  "broadcastSendFailed": "{names} కి పంపడం కుదరలేదు: {error}",
+  "broadcastDeleteTitle": "\"{name}\"ను తొలగించాలా?",
+  "broadcastDeleteMessage": "లిస్ట్ తొలగిపోతుంది. మీరు ఇప్పటికే పంపిన మెసేజ్‌లు ప్రతి ఒక్కరి చాట్‌లో అలాగే ఉంటాయి.",
+  "broadcastListGone": "ఈ లిస్ట్ ఇప్పుడు లేదు.",
+  "broadcastEditList": "లిస్ట్ ఎడిట్ చేయి",
+  "broadcastDeleteList": "లిస్ట్ తొలగించు",
+  "broadcastIntro": "ఇక్కడ పంపే మెసేజ్ ఒక్కొక్కరికీ విడిగా, ఎండ్-టు-ఎండ్ ఎన్‌క్రిప్ట్ అయి వెళ్తుంది. వాళ్లు ఒకరినొకరు చూడలేరు, వాళ్ల రిప్లైలు వాళ్లతో మీ చాట్‌లోనే వస్తాయి.",
+  "broadcastNotSentTo": "{count, plural, =1{1 వ్యక్తికి పంపబడలేదు.} other{{count} మందికి పంపబడలేదు.}}",
+  "broadcastMessageHint": "{name} కి మెసేజ్",
+  "broadcastSendTooltip": "{count, plural, =1{1 వ్యక్తికి పంపు} other{{count} మందికి పంపు}}"
+}

@@ -115,6 +115,12 @@ A maintainer will review it. Small follow-up commits on the same branch are fine
 - Make it safe to run twice (`IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`).
 - The server applies new migrations itself at startup, so there's nothing to run by hand. Tick "This PR adds a migration" in the PR template anyway, so reviewers know to check it.
 
+### Text in the app
+
+- Every string the app shows lives in [`mobile/lib/l10n/app_en.arb`](mobile/lib/l10n/), with a `description` that says where it appears. Read it in a widget with `context.l10n.yourKey`. `test/hard_coded_strings_test.dart` fails on a new string written straight into a widget.
+- The app also comes in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam, Odia, Punjabi, Assamese, Nepali and Urdu (`app_<code>.arb`). When you add a string, add it to them too if you can. A string a language doesn't have yet shows in English, so it's fine to leave them out; say so in the PR. `test/languages_test.dart` checks that each translation keeps the placeholders of the English string and has no strings English lacks.
+- Native speakers improving a translation are very welcome: change the `app_<code>.arb` file and open a PR.
+
 ### API changes
 
 - Update [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) in the same PR.

@@ -1,0 +1,27 @@
+{
+  "@@locale": "mr",
+
+  "actionDelete": "हटवा",
+  "actionDismiss": "बंद करा",
+  "actionMore": "अधिक",
+  "actionTryAgain": "पुन्हा प्रयत्न करा",
+
+  "broadcastListsTitle": "ब्रॉडकास्ट याद्या",
+  "broadcastListsRowLabel": "ब्रॉडकास्ट याद्या, {count}",
+  "broadcastNewTooltip": "नवीन ब्रॉडकास्ट",
+  "broadcastListsEmptyTitle": "एकही ब्रॉडकास्ट यादी नाही",
+  "broadcastListsEmptyMessage": "एकच मेसेज अनेकांना, प्रत्येकाला वेगवेगळा पाठवण्यासाठी यादी बनवा.",
+  "broadcastPeopleCount": "{count, plural, =1{1 व्यक्ती} other{{count} लोक}}",
+  "broadcastSentTo": "{count, plural, =1{1 व्यक्तीला पाठवला} other{{count} लोकांना पाठवला}}",
+  "broadcastSomeone": "कोणीतरी",
+  "broadcastSendFailed": "{names} यांना पाठवता आला नाही: {error}",
+  "broadcastDeleteTitle": "\"{name}\" हटवायची?",
+  "broadcastDeleteMessage": "यादी हटवली जाईल. आधी पाठवलेले मेसेज प्रत्येकाच्या चॅटमध्ये तसेच राहतील.",
+  "broadcastListGone": "ही यादी हटवली गेली आहे.",
+  "broadcastEditList": "यादी बदला",
+  "broadcastDeleteList": "यादी हटवा",
+  "broadcastIntro": "इथला मेसेज प्रत्येकाला वेगवेगळा, एंड-टू-एंड एन्क्रिप्टेड जातो. ते एकमेकांना दिसत नाहीत, आणि त्यांची उत्तरे तुमच्या त्यांच्यासोबतच्या चॅटमध्ये येतात.",
+  "broadcastNotSentTo": "{count, plural, =1{1 व्यक्तीला पाठवला नाही.} other{{count} लोकांना पाठवला नाही.}}",
+  "broadcastMessageHint": "{name} ला मेसेज",
+  "broadcastSendTooltip": "{count, plural, =1{1 व्यक्तीला पाठवा} other{{count} लोकांना पाठवा}}"
+}

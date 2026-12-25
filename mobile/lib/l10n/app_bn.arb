@@ -1,0 +1,27 @@
+{
+  "@@locale": "bn",
+
+  "actionDelete": "মুছুন",
+  "actionDismiss": "বাদ দিন",
+  "actionMore": "আরও",
+  "actionTryAgain": "আবার চেষ্টা করুন",
+
+  "broadcastListsTitle": "ব্রডকাস্ট তালিকা",
+  "broadcastListsRowLabel": "ব্রডকাস্ট তালিকা, {count}",
+  "broadcastNewTooltip": "নতুন ব্রডকাস্ট",
+  "broadcastListsEmptyTitle": "কোনো ব্রডকাস্ট তালিকা নেই",
+  "broadcastListsEmptyMessage": "একটা তালিকা বানান, তাহলে একটা মেসেজ অনেকজনকে আলাদা আলাদা করে পাঠাতে পারবেন।",
+  "broadcastPeopleCount": "{count, plural, =1{1 জন} other{{count} জন}}",
+  "broadcastSentTo": "{count, plural, =1{1 জনকে পাঠানো হয়েছে} other{{count} জনকে পাঠানো হয়েছে}}",
+  "broadcastSomeone": "কেউ একজন",
+  "broadcastSendFailed": "{names}-কে পাঠানো যায়নি: {error}",
+  "broadcastDeleteTitle": "\"{name}\" মুছবেন?",
+  "broadcastDeleteMessage": "তালিকাটা মুছে যাবে। আগে পাঠানো মেসেজগুলো প্রত্যেকের চ্যাটে থেকে যাবে।",
+  "broadcastListGone": "এই তালিকাটা আর নেই।",
+  "broadcastEditList": "তালিকা এডিট করুন",
+  "broadcastDeleteList": "তালিকা মুছুন",
+  "broadcastIntro": "এখান থেকে পাঠানো মেসেজ প্রত্যেকের কাছে আলাদা করে যায়, এন্ড-টু-এন্ড এনক্রিপ্টেড। কেউ কাউকে দেখতে পায় না, আর তাদের উত্তর আসে তাদের সাথে আপনার চ্যাটে।",
+  "broadcastNotSentTo": "{count, plural, =1{1 জনকে পাঠানো যায়নি।} other{{count} জনকে পাঠানো যায়নি।}}",
+  "broadcastMessageHint": "{name}-এ মেসেজ",
+  "broadcastSendTooltip": "{count, plural, =1{1 জনকে পাঠান} other{{count} জনকে পাঠান}}"
+}

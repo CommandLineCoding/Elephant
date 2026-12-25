@@ -1,0 +1,27 @@
+{
+  "@@locale": "ml",
+
+  "actionDelete": "ഇല്ലാതാക്കുക",
+  "actionDismiss": "ഒഴിവാക്കുക",
+  "actionMore": "കൂടുതൽ",
+  "actionTryAgain": "വീണ്ടും ശ്രമിക്കുക",
+
+  "broadcastListsTitle": "ബ്രോഡ്കാസ്റ്റ് ലിസ്റ്റുകൾ",
+  "broadcastListsRowLabel": "ബ്രോഡ്കാസ്റ്റ് ലിസ്റ്റുകൾ, {count}",
+  "broadcastNewTooltip": "പുതിയ ബ്രോഡ്കാസ്റ്റ്",
+  "broadcastListsEmptyTitle": "ബ്രോഡ്കാസ്റ്റ് ലിസ്റ്റുകളൊന്നുമില്ല",
+  "broadcastListsEmptyMessage": "ഒരേ മെസേജ് പലർക്കും, ഓരോരുത്തർക്കും വെവ്വേറെ അയയ്ക്കാൻ ഒരു ലിസ്റ്റ് ഉണ്ടാക്കൂ.",
+  "broadcastPeopleCount": "{count, plural, =1{ഒരാൾ} other{{count} പേർ}}",
+  "broadcastSentTo": "{count, plural, =1{ഒരാൾക്ക് അയച്ചു} other{{count} പേർക്ക് അയച്ചു}}",
+  "broadcastSomeone": "ഒരാൾ",
+  "broadcastSendFailed": "ഇവർക്ക് അയയ്ക്കാനായില്ല: {names} ({error})",
+  "broadcastDeleteTitle": "\"{name}\" ഇല്ലാതാക്കണോ?",
+  "broadcastDeleteMessage": "ലിസ്റ്റ് ഇല്ലാതാകും. നേരത്തെ അയച്ച മെസേജുകൾ ഓരോരുത്തരുടെയും ചാറ്റിൽ തന്നെ ഉണ്ടാകും.",
+  "broadcastListGone": "ഈ ലിസ്റ്റ് ഇപ്പോൾ ഇല്ല.",
+  "broadcastEditList": "ലിസ്റ്റ് എഡിറ്റ് ചെയ്യുക",
+  "broadcastDeleteList": "ലിസ്റ്റ് ഇല്ലാതാക്കുക",
+  "broadcastIntro": "ഇവിടെ അയയ്ക്കുന്ന മെസേജ് ഓരോരുത്തർക്കും വെവ്വേറെ, എൻഡ്-ടു-എൻഡ് എൻക്രിപ്റ്റ് ചെയ്ത് എത്തും. അവർക്ക് പരസ്പരം കാണാനാകില്ല, മറുപടികൾ അവരുമായുള്ള നിങ്ങളുടെ ചാറ്റിൽ തന്നെ വരും.",
+  "broadcastNotSentTo": "{count, plural, =1{ഒരാൾക്ക് അയയ്ക്കാനായില്ല.} other{{count} പേർക്ക് അയയ്ക്കാനായില്ല.}}",
+  "broadcastMessageHint": "{name}-ലേക്ക് മെസേജ്",
+  "broadcastSendTooltip": "{count, plural, =1{ഒരാൾക്ക് അയയ്ക്കുക} other{{count} പേർക്ക് അയയ്ക്കുക}}"
+}
