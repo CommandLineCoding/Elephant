@@ -7,7 +7,9 @@ persisted message.
 Transport between client and server is TLS-protected. Direct messages are end-to-end
 encrypted with the Signal Protocol, and group messages with Signal sender keys once every
 member's app supports it (see [GROUP_E2EE.md](GROUP_E2EE.md)). The server relays ciphertext
-and keeps only who sent it to whom, when, and how large it is.
+and keeps only who sent it to whom, when, and how large it is. To make the size say less,
+the app pads what it encrypts with trailing spaces to 256, 512, 1024 or 2048 bytes, so most
+messages, reactions and short replies look the same size (`mobile/lib/core/message_padding.dart`).
 
 ---
 

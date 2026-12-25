@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:libsignal_protocol_dart/libsignal_protocol_dart.dart';
@@ -8,11 +9,13 @@ import 'package:mobile/models/linked_device.dart';
 import 'package:mobile/core/device_notice.dart';
 import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/services/group_crypto.dart';
+import 'package:mobile/core/message_padding.dart';
 import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/services/sqlite_signal_store.dart';
 import 'package:mobile/services/db_services.dart';
 import 'package:mobile/services/signal/device_directory.dart';
 import 'package:mobile/services/signal/own_device.dart';
+
 import 'api_services.dart';
 
 /// Result of a contact-verification lookup.
@@ -599,7 +602,7 @@ class SignalService {
       _getAddress(remoteUserId, device),
     );
     final message = await cipher.encrypt(
-      Uint8List.fromList(utf8.encode(plaintext)),
+      Uint8List.fromList(utf8.encode(MessagePadding.pad(plaintext))),
     );
     return MessageEnvelope(
       message.getType(),
@@ -674,12 +677,14 @@ class SignalService {
       return MessageEnvelope.locked('Unable to decrypt this message');
     }
     try {
-      return await _serial(
-        () async => (await _group()).decrypt(
-          groupId,
-          senderId,
-          envelope,
-          senderDevice: senderDevice,
+      return MessagePadding.strip(
+        await _serial(
+          () async => (await _group()).decrypt(
+            groupId,
+            senderId,
+            envelope,
+            senderDevice: senderDevice,
+          ),
         ),
       );
     } on GroupKeyMissing {
@@ -698,7 +703,7 @@ class SignalService {
         return (await _group()).encrypt(
           groupId,
           myId,
-          plaintext,
+          MessagePadding.pad(plaintext),
           device: device,
         );
       });
@@ -772,7 +777,7 @@ class SignalService {
         SignalMessage.fromSerialized(bytes),
       );
     }
-    return utf8.decode(plaintext);
+    return MessagePadding.strip(utf8.decode(plaintext));
   }
 
   // --- Verification ---
