@@ -1,0 +1,118 @@
+{
+  "@@locale": "en",
+
+  "actionDelete": "Delete",
+  "@actionDelete": {
+    "description": "Button that confirms deleting something."
+  },
+  "actionDismiss": "Dismiss",
+  "@actionDismiss": {
+    "description": "Button that hides a banner or notice."
+  },
+  "actionMore": "More",
+  "@actionMore": {
+    "description": "Tooltip of a menu button with more actions."
+  },
+  "actionTryAgain": "Try again",
+  "@actionTryAgain": {
+    "description": "Button that repeats an action that failed."
+  },
+
+  "broadcastListsTitle": "Broadcast lists",
+  "@broadcastListsTitle": {
+    "description": "Title of the broadcast lists screen and of its row in the chat list."
+  },
+  "broadcastListsRowLabel": "Broadcast lists, {count}",
+  "@broadcastListsRowLabel": {
+    "description": "Screen reader label of the broadcast lists row in the chat list.",
+    "placeholders": {
+      "count": {"type": "int", "description": "How many broadcast lists there are."}
+    }
+  },
+  "broadcastNewTooltip": "New broadcast",
+  "@broadcastNewTooltip": {
+    "description": "Tooltip of the button that starts a new broadcast list."
+  },
+  "broadcastListsEmptyTitle": "No broadcast lists",
+  "@broadcastListsEmptyTitle": {
+    "description": "Title shown when there are no broadcast lists yet."
+  },
+  "broadcastListsEmptyMessage": "Make a list to send one message to several people, each on their own.",
+  "@broadcastListsEmptyMessage": {
+    "description": "Explains what a broadcast list is, shown when there are none yet."
+  },
+  "broadcastPeopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@broadcastPeopleCount": {
+    "description": "How many people are on a broadcast list.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "broadcastSentTo": "{count, plural, =1{Sent to 1 person} other{Sent to {count} people}}",
+  "@broadcastSentTo": {
+    "description": "Shown after a broadcast message reached everyone on the list.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "broadcastSomeone": "someone",
+  "@broadcastSomeone": {
+    "description": "Stands in for a member whose name is empty, in broadcastSendFailed."
+  },
+  "broadcastSendFailed": "Couldn't send to {names}: {error}",
+  "@broadcastSendFailed": {
+    "description": "Shown when a broadcast message did not reach some people.",
+    "placeholders": {
+      "names": {"type": "String", "description": "Names of the people it did not reach, separated by commas."},
+      "error": {"type": "String", "description": "Why it failed."}
+    }
+  },
+  "broadcastDeleteTitle": "Delete \"{name}\"?",
+  "@broadcastDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a broadcast list.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the list."}
+    }
+  },
+  "broadcastDeleteMessage": "The list goes away. Messages you already sent stay in each person's chat.",
+  "@broadcastDeleteMessage": {
+    "description": "Body of the dialog that confirms deleting a broadcast list."
+  },
+  "broadcastListGone": "This list is gone.",
+  "@broadcastListGone": {
+    "description": "Shown when the open broadcast list was deleted."
+  },
+  "broadcastEditList": "Edit list",
+  "@broadcastEditList": {
+    "description": "Menu item that edits the members of a broadcast list."
+  },
+  "broadcastDeleteList": "Delete list",
+  "@broadcastDeleteList": {
+    "description": "Menu item that deletes a broadcast list."
+  },
+  "broadcastIntro": "A message here goes to each person on their own, end-to-end encrypted. They can't see each other, and their replies come back in your chat with them.",
+  "@broadcastIntro": {
+    "description": "Explains how a broadcast list works, at the top of the list."
+  },
+  "broadcastNotSentTo": "{count, plural, =1{Not sent to 1 person.} other{Not sent to {count} people.}}",
+  "@broadcastNotSentTo": {
+    "description": "Banner shown when a broadcast message did not reach some people.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "broadcastMessageHint": "Message to {name}",
+  "@broadcastMessageHint": {
+    "description": "Hint of the message field of a broadcast list.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the list."}
+    }
+  },
+  "broadcastSendTooltip": "{count, plural, =1{Send to 1 person} other{Send to {count} people}}",
+  "@broadcastSendTooltip": {
+    "description": "Tooltip of the send button of a broadcast list.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/broadcast/broadcast_page.dart';
 import 'package:mobile/pages/new%20chat/select_contact_page.dart';
 import 'package:mobile/services/broadcast_lists.dart';
@@ -20,7 +21,7 @@ class BroadcastListsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Broadcast lists, $count',
+      label: context.l10n.broadcastListsRowLabel(count),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -41,7 +42,7 @@ class BroadcastListsRow extends StatelessWidget {
               const SizedBox(width: Insets.lg),
               Expanded(
                 child: Text(
-                  'Broadcast lists',
+                  context.l10n.broadcastListsTitle,
                   style: context.text.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -73,10 +74,10 @@ class BroadcastListsPage extends StatelessWidget {
         final lists = BroadcastLists.instance.lists;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Broadcast lists'),
+            title: Text(context.l10n.broadcastListsTitle),
             actions: [
               IconButton(
-                tooltip: 'New broadcast',
+                tooltip: context.l10n.broadcastNewTooltip,
                 icon: const Icon(Icons.add_rounded),
                 onPressed: () => Navigator.push(
                   context,
@@ -88,12 +89,10 @@ class BroadcastListsPage extends StatelessWidget {
             ],
           ),
           body: lists.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.campaign_outlined,
-                  title: 'No broadcast lists',
-                  message:
-                      'Make a list to send one message to several people, '
-                      'each on their own.',
+                  title: context.l10n.broadcastListsEmptyTitle,
+                  message: context.l10n.broadcastListsEmptyMessage,
                 )
               : ListView(
                   children: [
@@ -103,8 +102,9 @@ class BroadcastListsPage extends StatelessWidget {
                         leading: const Icon(Icons.campaign_outlined),
                         title: Text(list.name),
                         subtitle: Text(
-                          '${list.members.length} '
-                          '${list.members.length == 1 ? 'person' : 'people'}',
+                          context.l10n.broadcastPeopleCount(
+                            list.members.length,
+                          ),
                         ),
                         onTap: () => Navigator.push(
                           context,
