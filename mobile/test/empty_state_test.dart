@@ -48,6 +48,50 @@ void main() {
     });
   }
 
+  for (final (name, size, scale) in [
+    ('in landscape', const Size(640, 300), 1.0),
+    ('with large text', const Size(320, 480), 3.0),
+  ]) {
+    testWidgets('it scrolls instead of overflowing $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      var tapped = 0;
+      final state = EmptyState(
+        icon: Icons.forum_rounded,
+        illustration: drawings.first,
+        title: 'No conversations yet',
+        message: 'Find someone by their username and say hello.',
+        actionLabel: 'Start a chat',
+        onAction: () => tapped++,
+      );
+      // On its own, and inside a page that already scrolls, like the chat list.
+      for (final body in [
+        state,
+        CustomScrollView(
+          slivers: [SliverFillRemaining(hasScrollBody: false, child: state)],
+        ),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppThemes.getTheme(ThemeType.frost),
+            home: Scaffold(body: body),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.ensureVisible(find.text('Start a chat'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Start a chat'));
+      }
+      expect(tapped, 2);
+    });
+  }
+
   testWidgets('without a drawing it keeps the icon', (tester) async {
     await tester.pumpWidget(screen(ThemeType.frost));
     expect(find.byIcon(Icons.forum_rounded), findsOne);
