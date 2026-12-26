@@ -468,6 +468,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                     )
                   : EmptyState(
                       icon: Icons.forum_rounded,
+                      illustration: 'assets/illustrations/no_chats.svg',
                       title: 'No conversations yet',
                       message:
                           'Find someone by their username and say hello. Direct messages are end-to-end encrypted.',

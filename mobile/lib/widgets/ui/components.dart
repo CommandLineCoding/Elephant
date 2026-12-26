@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
@@ -196,6 +197,10 @@ class PageIntro extends StatelessWidget {
 /// Centered illustration-style placeholder for empty lists.
 class EmptyState extends StatelessWidget {
   final IconData icon;
+
+  /// A line drawing from `assets/illustrations/`, shown instead of [icon] and
+  /// tinted from the theme.
+  final String? illustration;
   final String title;
   final String message;
   final String? actionLabel;
@@ -208,6 +213,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
+    this.illustration,
     required this.title,
     required this.message,
     this.actionLabel,
@@ -219,54 +225,73 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.colors.surfaceContainerHigh,
-              ),
-              child: Icon(
-                icon,
-                size: 30,
-                color: context.colors.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: Insets.xl),
-            Text(
-              title,
-              style: context.text.titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: Insets.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: context.text.bodyMedium?.copyWith(
-                color: context.colors.onSurfaceVariant,
-                height: 1.45,
-              ),
-            ),
-            if (actionLabel != null && onAction != null) ...[
+      // Scrolls when it doesn't fit: landscape, or large text.
+      child: SingleChildScrollView(
+        primary: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (illustration != null)
+                SvgPicture.asset(
+                  illustration!,
+                  width: 160,
+                  height: 104,
+                  excludeFromSemantics: true,
+                  colorFilter: ColorFilter.mode(
+                    context.colors.onSurfaceVariant,
+                    BlendMode.srcIn,
+                  ),
+                )
+              else
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: context.colors.surfaceContainerHigh,
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 30,
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                ),
               const SizedBox(height: Insets.xl),
-              SizedBox(
-                width: 220,
-                child: FilledButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
+              Text(
+                title,
+                style: context.text.titleLarge,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: Insets.sm),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                  height: 1.45,
                 ),
               ),
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: Insets.xl),
+                SizedBox(
+                  width: 220,
+                  child: FilledButton(
+                    onPressed: onAction,
+                    child: Text(actionLabel!),
+                  ),
+                ),
+              ],
+              if (secondaryLabel != null && onSecondary != null) ...[
+                const SizedBox(height: Insets.sm),
+                TextButton(
+                  onPressed: onSecondary,
+                  child: Text(secondaryLabel!),
+                ),
+              ],
             ],
-            if (secondaryLabel != null && onSecondary != null) ...[
-              const SizedBox(height: Insets.sm),
-              TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
-            ],
-          ],
+          ),
         ),
       ),
     );

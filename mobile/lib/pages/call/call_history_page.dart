@@ -121,6 +121,7 @@ class _CallHistoryPageState extends State<CallHistoryPage> {
               return _loaded
                   ? const EmptyState(
                       icon: Icons.call_outlined,
+                      illustration: 'assets/illustrations/no_calls.svg',
                       title: 'No calls yet',
                       message:
                           'Calls you make and receive show up here. Start one from a chat.',

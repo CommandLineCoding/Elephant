@@ -73,6 +73,7 @@ class _StarredMessagesPageState extends State<StarredMessagesPage> {
           if (entries.isEmpty) {
             return const EmptyState(
               icon: Icons.star_outline_rounded,
+              illustration: 'assets/illustrations/no_starred.svg',
               title: 'No starred messages',
               message:
                   'Long-press a message and choose Star to keep it here. Only you can see them.',
