@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
@@ -196,6 +197,10 @@ class PageIntro extends StatelessWidget {
 /// Centered illustration-style placeholder for empty lists.
 class EmptyState extends StatelessWidget {
   final IconData icon;
+
+  /// A line drawing from `assets/illustrations/`, shown instead of [icon] and
+  /// tinted from the theme.
+  final String? illustration;
   final String title;
   final String message;
   final String? actionLabel;
@@ -208,6 +213,7 @@ class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.icon,
+    this.illustration,
     required this.title,
     required this.message,
     this.actionLabel,
@@ -224,19 +230,31 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: context.colors.surfaceContainerHigh,
+            if (illustration != null)
+              SvgPicture.asset(
+                illustration!,
+                width: 120,
+                height: 120,
+                excludeFromSemantics: true,
+                colorFilter: ColorFilter.mode(
+                  context.colors.onSurfaceVariant,
+                  BlendMode.srcIn,
+                ),
+              )
+            else
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: context.colors.surfaceContainerHigh,
+                ),
+                child: Icon(
+                  icon,
+                  size: 30,
+                  color: context.colors.onSurfaceVariant,
+                ),
               ),
-              child: Icon(
-                icon,
-                size: 30,
-                color: context.colors.onSurfaceVariant,
-              ),
-            ),
             const SizedBox(height: Insets.xl),
             Text(
               title,

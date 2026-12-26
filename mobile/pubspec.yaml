@@ -61,6 +61,7 @@ dependencies:
   share_plus: ^12.0.2
   file_picker: ^11.0.3
   pointycastle: ^4.0.0
+  flutter_svg: ^2.5.1
   
 launcher_name:
   default: "Elephant"
@@ -105,6 +106,7 @@ flutter:
   # To add assets to your application, add an assets section, like this:
   assets:
     - assets/animations/
+    - assets/illustrations/
     - assets/launcher/elephant.png
   # assets:
   #   - images/a_dot_burr.jpeg

@@ -91,6 +91,7 @@ class BroadcastListsPage extends StatelessWidget {
           body: lists.isEmpty
               ? EmptyState(
                   icon: Icons.campaign_outlined,
+                  illustration: 'assets/illustrations/no_broadcast_lists.svg',
                   title: context.l10n.broadcastListsEmptyTitle,
                   message: context.l10n.broadcastListsEmptyMessage,
                 )
