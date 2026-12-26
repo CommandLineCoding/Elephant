@@ -66,12 +66,18 @@ class HelpAboutPage extends StatelessWidget {
                       'once everyone in the group has the latest Elephant. Until then the server can read them.',
                 ),
                 _Faq(
+                  question: 'Can I use Elephant on more than one phone?',
+                  answer:
+                      'Yes, on up to five. On the new phone tap Link to an existing account on the sign-in '
+                      'screen. On a phone that is already signed in, open Linked devices, tap Link a device '
+                      'and scan the code. This works if your server has linking turned on.',
+                ),
+                _Faq(
                   question:
                       'Why do some messages say "Sent from another device"?',
                   answer:
-                      'Your sent messages are encrypted for the recipient, so only the copy saved on the '
-                      'device you sent them from can be read. After reinstalling, older sent messages can\'t '
-                      'be recovered. That\'s forward secrecy at work.',
+                      'That phone never got a copy it could read, usually because you sent the message before '
+                      'linking or reinstalling it. Older messages can be moved over with Chat backup.',
                 ),
                 _Faq(
                   question: 'A message says it can\'t be decrypted. What now?',
@@ -83,7 +89,8 @@ class HelpAboutPage extends StatelessWidget {
                   question: 'Can I edit a message?',
                   answer:
                       'Yes. Long-press your message within 15 minutes of sending it and tap Edit. The other '
-                      'person sees the change straight away.',
+                      'person sees the change straight away. A message can\'t be edited when you or the other '
+                      'person use several devices.',
                 ),
                 _Faq(
                   question: 'Can I use my own server?',
@@ -97,26 +104,20 @@ class HelpAboutPage extends StatelessWidget {
             Section(
               children: [
                 ElephantTile(
-                  icon: Icons.groups_outlined,
-                  iconColor: context.tokens.warning,
-                  title: 'Groups aren\'t end-to-end encrypted yet',
-                  subtitle: 'Sender Key encryption for groups is planned.',
-                  showChevron: false,
-                ),
-                ElephantTile(
                   icon: Icons.devices_outlined,
                   iconColor: context.tokens.warning,
-                  title: 'One device per account',
+                  title: 'Linked devices',
                   subtitle:
-                      'Signing in on a new device creates new keys; contacts will need to re-verify you.',
+                      'Group calls and statuses use only your first device, and accepting a message request '
+                      'isn\'t copied to the others.',
                   showChevron: false,
                 ),
                 ElephantTile(
-                  icon: Icons.edit_note_rounded,
+                  icon: Icons.history_rounded,
                   iconColor: context.tokens.warning,
-                  title: 'Edits on older servers',
+                  title: 'Older messages',
                   subtitle:
-                      'Servers older than 0.3.3 show edits to others only when their chat next loads.',
+                      'A newly linked phone gets messages from then on. Use Chat backup to move earlier ones.',
                   showChevron: false,
                 ),
               ],
