@@ -1,6 +1,10 @@
 {
   "@@locale": "en",
 
+  "actionBack": "Back",
+  "@actionBack": {
+    "description": "Button that goes back to the previous screen or step."
+  },
   "actionDelete": "Delete",
   "@actionDelete": {
     "description": "Button that confirms deleting something."
@@ -16,6 +20,170 @@
   "actionTryAgain": "Try again",
   "@actionTryAgain": {
     "description": "Button that repeats an action that failed."
+  },
+
+  "authUsername": "Username",
+  "@authUsername": {
+    "description": "Label of the username field on the sign in and register forms."
+  },
+  "authUsernameHintRegister": "letters and numbers",
+  "@authUsernameHintRegister": {
+    "description": "Hint of the username field when registering: the characters it takes."
+  },
+  "authUsernameHintSignIn": "e.g. alex.4821",
+  "@authUsernameHintSignIn": {
+    "description": "Hint of the username field when signing in: an example username. Keep a dot and four digits at the end."
+  },
+  "authUsernameTagHelp": "A 4-digit tag is added for you, e.g. alex.4821",
+  "@authUsernameTagHelp": {
+    "description": "Help under the username field when registering. The server adds a dot and four digits to the name."
+  },
+  "authDisplayName": "Display name",
+  "@authDisplayName": {
+    "description": "Label of the display name field on the register form."
+  },
+  "authDisplayNameHint": "How others see you",
+  "@authDisplayNameHint": {
+    "description": "Hint of the display name field on the register form."
+  },
+  "authPassword": "Password",
+  "@authPassword": {
+    "description": "Label of the password field on the sign in and register forms."
+  },
+  "authPasswordMinLength": "{count, plural, one{At least {count} character} other{At least {count} characters}}",
+  "@authPasswordMinLength": {
+    "description": "Help under the password field when registering.",
+    "placeholders": {
+      "count": {"type": "int", "description": "The fewest characters a password can have."}
+    }
+  },
+  "authShowPassword": "Show password",
+  "@authShowPassword": {
+    "description": "Tooltip of the button that shows the typed password."
+  },
+  "authHidePassword": "Hide password",
+  "@authHidePassword": {
+    "description": "Tooltip of the button that hides the typed password."
+  },
+  "authSignIn": "Sign in",
+  "@authSignIn": {
+    "description": "Tab of the sign in form and the button that sends it."
+  },
+  "authRegister": "Register",
+  "@authRegister": {
+    "description": "Tab of the register form and the button that sends it."
+  },
+  "authOrContinueWith": "or continue with",
+  "@authOrContinueWith": {
+    "description": "Between the form and the buttons that sign in with Google or GitHub."
+  },
+  "authLinkToExisting": "Link to an existing account",
+  "@authLinkToExisting": {
+    "description": "Button on the sign in screen that links this phone to an account already on another phone."
+  },
+  "authAppearance": "Appearance",
+  "@authAppearance": {
+    "description": "Tooltip of the button on the sign in screen that opens the appearance settings."
+  },
+  "authRegisterTitle": "Create your account",
+  "@authRegisterTitle": {
+    "description": "Heading of the register form."
+  },
+  "authWelcomeBack": "Welcome back",
+  "@authWelcomeBack": {
+    "description": "Heading of the sign in form when someone has signed in on this phone before."
+  },
+  "authSignInTitle": "Sign in to Elephant",
+  "@authSignInTitle": {
+    "description": "Heading of the sign in form. Elephant is the app's name."
+  },
+  "authRegisterSubtitle": "Your keys are made on this device and stay on it.",
+  "@authRegisterSubtitle": {
+    "description": "Under the heading of the register form. The keys are the encryption keys."
+  },
+  "authSignInSubtitle": "Private conversations, end-to-end encrypted.",
+  "@authSignInSubtitle": {
+    "description": "Under the heading of the sign in form."
+  },
+  "authRegistrationClosed": "This server isn't accepting new accounts.",
+  "@authRegistrationClosed": {
+    "description": "Shown instead of the sign in and register tabs when the server takes no new accounts."
+  },
+  "authServer": "Server",
+  "@authServer": {
+    "description": "At the foot of the sign in screen, before the name of the server the app talks to."
+  },
+  "authDefaultServer": "Elephant Cloud",
+  "@authDefaultServer": {
+    "description": "Name of the default server, at the foot of the sign in screen."
+  },
+  "authTwoStepTitle": "Two-step sign-in",
+  "@authTwoStepTitle": {
+    "description": "Heading of the step that asks for a code after the password."
+  },
+  "authTwoStepAppIntro": "Enter the 6-digit code from your authenticator app.",
+  "@authTwoStepAppIntro": {
+    "description": "Under the two-step sign-in heading, when it asks for the code of an authenticator app."
+  },
+  "authTwoStepRecoveryIntro": "Enter one of the recovery codes you saved. Each works once.",
+  "@authTwoStepRecoveryIntro": {
+    "description": "Under the two-step sign-in heading, when it asks for a recovery code."
+  },
+  "authTwoStepVerify": "Verify",
+  "@authTwoStepVerify": {
+    "description": "Button that sends the two-step sign-in code."
+  },
+  "authTwoStepUseApp": "Use my authenticator app",
+  "@authTwoStepUseApp": {
+    "description": "Button that goes from asking for a recovery code to asking for the authenticator app's code."
+  },
+  "authTwoStepUseRecovery": "Use a recovery code",
+  "@authTwoStepUseRecovery": {
+    "description": "Button that goes from asking for the authenticator app's code to asking for a recovery code."
+  },
+  "authLinkTitle": "Link to an account",
+  "@authLinkTitle": {
+    "description": "Title of the screen that links this phone to an account already on another phone."
+  },
+  "authLinkScanSteps": "On the phone that has your account, open Settings, then Account, then Linked devices, then Link a device, and scan this code.",
+  "@authLinkScanSteps": {
+    "description": "Above the QR code that links this phone. Settings, Account, Linked devices and Link a device are the names shown in the app."
+  },
+  "authLinkCompareCodes": "The other phone will show this code too. Only approve it if they match.",
+  "@authLinkCompareCodes": {
+    "description": "Above the short code to compare on both phones when linking."
+  },
+  "authLinkWaiting": "Waiting for the other phone",
+  "@authLinkWaiting": {
+    "description": "Shown under the short code until the other phone approves the link."
+  },
+  "authLinkUnavailableTitle": "This server doesn't allow linking",
+  "@authLinkUnavailableTitle": {
+    "description": "Title shown when the server has linking turned off."
+  },
+  "authLinkUnavailableMessage": "Linking a device has to be turned on by whoever runs this server. You can sign in with your password instead.",
+  "@authLinkUnavailableMessage": {
+    "description": "Explains what to do when the server has linking turned off."
+  },
+  "authLinkExpiredTitle": "The code ran out",
+  "@authLinkExpiredTitle": {
+    "description": "Title shown when the linking code expired."
+  },
+  "authLinkExpiredMessage": "Codes last five minutes. Make a new one to try again.",
+  "@authLinkExpiredMessage": {
+    "description": "Explains why the linking code stopped working."
+  },
+  "authLinkNewCode": "Make a new code",
+  "@authLinkNewCode": {
+    "description": "Button that makes a new linking code after the last one expired."
+  },
+  "authLinkFailedTitle": "Couldn't link this device",
+  "@authLinkFailedTitle": {
+    "description": "Title shown when linking failed."
+  },
+  "authLinkFailedMessage": "Something went wrong.",
+  "@authLinkFailedMessage": {
+    "description": "Shown when linking failed and there is no more specific reason."
   },
 
   "broadcastListsTitle": "Broadcast lists",
@@ -41,18 +209,18 @@
   "@broadcastListsEmptyMessage": {
     "description": "Explains what a broadcast list is, shown when there are none yet."
   },
-  "broadcastPeopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "broadcastPeopleCount": "{count, plural, one{{count} person} other{{count} people}}",
   "@broadcastPeopleCount": {
     "description": "How many people are on a broadcast list.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "int", "description": "How many people are on the list."}
     }
   },
-  "broadcastSentTo": "{count, plural, =1{Sent to 1 person} other{Sent to {count} people}}",
+  "broadcastSentTo": "{count, plural, one{Sent to {count} person} other{Sent to {count} people}}",
   "@broadcastSentTo": {
     "description": "Shown after a broadcast message reached everyone on the list.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "int", "description": "How many people it reached."}
     }
   },
   "broadcastSomeone": "someone",
@@ -94,11 +262,11 @@
   "@broadcastIntro": {
     "description": "Explains how a broadcast list works, at the top of the list."
   },
-  "broadcastNotSentTo": "{count, plural, =1{Not sent to 1 person.} other{Not sent to {count} people.}}",
+  "broadcastNotSentTo": "{count, plural, one{Not sent to {count} person.} other{Not sent to {count} people.}}",
   "@broadcastNotSentTo": {
     "description": "Banner shown when a broadcast message did not reach some people.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "int", "description": "How many people it did not reach."}
     }
   },
   "broadcastMessageHint": "Message to {name}",
@@ -108,11 +276,11 @@
       "name": {"type": "String", "description": "Name of the list."}
     }
   },
-  "broadcastSendTooltip": "{count, plural, =1{Send to 1 person} other{Send to {count} people}}",
+  "broadcastSendTooltip": "{count, plural, one{Send to {count} person} other{Send to {count} people}}",
   "@broadcastSendTooltip": {
     "description": "Tooltip of the send button of a broadcast list.",
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {"type": "int", "description": "How many people the message goes to."}
     }
   },
 

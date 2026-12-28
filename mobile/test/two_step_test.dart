@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/settings/two_step_page.dart';
 import 'package:mobile/services/two_factor.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -56,7 +57,11 @@ class FakeTwoFactor implements TwoFactorApi {
 
 Widget app(Widget home) => MultiProvider(
   providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
-  child: MaterialApp(theme: AppThemes.getTheme(ThemeType.frost), home: home),
+  child: MaterialApp(
+    theme: AppThemes.getTheme(ThemeType.frost),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: home,
+  ),
 );
 
 void main() {

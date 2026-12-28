@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/linking_controller.dart';
 import 'package:mobile/core/link_codes.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/linked_device.dart';
 import 'package:mobile/pages/auth/link_to_account_page.dart';
 import 'package:mobile/pages/settings/approve_link_page.dart';
@@ -86,6 +87,7 @@ Future<void> pump(
       providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
       child: MaterialApp(
         theme: AppThemes.getTheme(ThemeType.frost),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: page,
       ),
     ),
@@ -628,6 +630,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppThemes.getTheme(ThemeType.frost),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/themes/app_themes.dart';
 
 /// The step after a right password for an account with two-step sign-in: a code
@@ -48,12 +49,12 @@ class _TwoFactorStepState extends State<TwoFactorStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Two-step sign-in', style: context.text.headlineSmall),
+        Text(context.l10n.authTwoStepTitle, style: context.text.headlineSmall),
         const SizedBox(height: Insets.sm),
         Text(
           _recovery
-              ? 'Enter one of the recovery codes you saved. Each works once.'
-              : 'Enter the 6-digit code from your authenticator app.',
+              ? context.l10n.authTwoStepRecoveryIntro
+              : context.l10n.authTwoStepAppIntro,
           style: context.text.bodyMedium?.copyWith(
             color: context.colors.onSurfaceVariant,
           ),
@@ -101,7 +102,7 @@ class _TwoFactorStepState extends State<TwoFactorStep> {
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Verify'),
+              : Text(context.l10n.authTwoStepVerify),
         ),
         const SizedBox(height: Insets.sm),
         TextButton(
@@ -110,10 +111,15 @@ class _TwoFactorStepState extends State<TwoFactorStep> {
             _code.clear();
           }),
           child: Text(
-            _recovery ? 'Use my authenticator app' : 'Use a recovery code',
+            _recovery
+                ? context.l10n.authTwoStepUseApp
+                : context.l10n.authTwoStepUseRecovery,
           ),
         ),
-        TextButton(onPressed: widget.onCancel, child: const Text('Back')),
+        TextButton(
+          onPressed: widget.onCancel,
+          child: Text(context.l10n.actionBack),
+        ),
       ],
     );
   }
