@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/models/message.dart';
 import 'package:mobile/pages/chat/delete_chat.dart';
@@ -103,6 +104,7 @@ void main() {
       ChangeNotifierProvider(
         create: (_) => InboxController(),
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: Builder(
             builder: (context) => Scaffold(

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/core/message_payload.dart';
 import 'package:mobile/core/shared_contact.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/pages/chat/chat_page.dart';
 import 'package:mobile/pages/chat/contact_picker_page.dart';
@@ -195,6 +196,7 @@ void main() {
         ];
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: ChangeNotifierProvider.value(
             value: inbox,

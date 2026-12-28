@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/poll.dart';
 import '../../themes/app_themes.dart';
 import '../../widgets/ui/components.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
 /// Writes a poll: a question, 2–10 options, and whether people can pick more
@@ -62,25 +63,27 @@ class _CreatePollPageState extends State<CreatePollPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: ElephantAppBar(
-        title: const Text('New poll'),
+        title: Text(context.l10n.pollNewTitle),
         actions: [
-          TextButton(onPressed: _send, child: const Text('Send')),
+          TextButton(onPressed: _send, child: Text(context.l10n.actionSend)),
           const SizedBox(width: Insets.sm),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(Insets.page),
         children: [
-          const SectionLabel('Question'),
+          SectionLabel(context.l10n.pollQuestion),
           TextField(
             controller: _question,
             maxLength: PollData.maxQuestionLength,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Ask a question'),
+            decoration: InputDecoration(
+              hintText: context.l10n.pollQuestionHint,
+            ),
             onChanged: (_) => setState(() => _problem = null),
           ),
           const SizedBox(height: Insets.lg),
-          const SectionLabel('Options'),
+          SectionLabel(context.l10n.pollOptions),
           for (var i = 0; i < _options.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: Insets.sm),
@@ -92,7 +95,7 @@ class _CreatePollPageState extends State<CreatePollPage> {
                       maxLength: PollData.maxOptionLength,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: InputDecoration(
-                        hintText: 'Option ${i + 1}',
+                        hintText: context.l10n.pollOptionHint(i + 1),
                         counterText: '',
                       ),
                       onChanged: (_) => setState(() => _problem = null),
@@ -100,7 +103,7 @@ class _CreatePollPageState extends State<CreatePollPage> {
                   ),
                   if (_options.length > PollData.minOptions)
                     IconButton(
-                      tooltip: 'Remove option ${i + 1}',
+                      tooltip: context.l10n.pollRemoveOption(i + 1),
                       icon: const Icon(Icons.close_rounded),
                       onPressed: () => _removeOption(i),
                     ),
@@ -113,13 +116,13 @@ class _CreatePollPageState extends State<CreatePollPage> {
               child: TextButton.icon(
                 onPressed: _addOption,
                 icon: const Icon(Icons.add_rounded),
-                label: const Text('Add option'),
+                label: Text(context.l10n.pollAddOption),
               ),
             ),
           const SizedBox(height: Insets.md),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Allow multiple answers'),
+            title: Text(context.l10n.pollAllowMultiple),
             value: _multi,
             onChanged: (value) => setState(() => _multi = value),
           ),

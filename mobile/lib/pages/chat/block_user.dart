@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/widgets/ui/feedback.dart';
 
@@ -7,12 +8,9 @@ import 'package:mobile/widgets/ui/feedback.dart';
 Future<bool> confirmAndBlock(BuildContext context, BlockedUser user) async {
   final confirmed = await confirmAction(
     context,
-    title: 'Block ${user.displayName}?',
-    message:
-        'They won\'t be told. Their messages, typing and read receipts won\'t '
-        'reach you, and neither of you will see when the other is online. '
-        'Group chats you share aren\'t affected.',
-    confirmLabel: 'Block',
+    title: context.l10n.blockTitle(user.displayName),
+    message: context.l10n.blockMessage,
+    confirmLabel: context.l10n.blockConfirm,
     destructive: true,
   );
   if (!confirmed || !context.mounted) return false;
@@ -20,7 +18,7 @@ Future<bool> confirmAndBlock(BuildContext context, BlockedUser user) async {
   if (context.mounted) {
     showSnack(
       context,
-      error ?? '${user.displayName} is blocked',
+      error ?? context.l10n.blockDone(user.displayName),
       isError: error != null,
     );
   }
@@ -38,7 +36,7 @@ Future<void> unblock(
   if (context.mounted) {
     showSnack(
       context,
-      error ?? '$displayName is unblocked',
+      error ?? context.l10n.blockUndone(displayName),
       isError: error != null,
     );
   }
@@ -77,11 +75,14 @@ class BlockedBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'You blocked $displayName.',
+                  context.l10n.blockBanner(displayName),
                   style: theme.textTheme.bodyMedium,
                 ),
               ),
-              TextButton(onPressed: onUnblock, child: const Text('Unblock')),
+              TextButton(
+                onPressed: onUnblock,
+                child: Text(context.l10n.blockUnblock),
+              ),
             ],
           ),
         ),

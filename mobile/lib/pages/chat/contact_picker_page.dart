@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
 import '../../controllers/chat/inbox_controller.dart';
@@ -43,23 +44,23 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
     ];
 
     return Scaffold(
-      appBar: const ElephantAppBar(title: Text('Share a contact')),
+      appBar: ElephantAppBar(title: Text(context.l10n.contactPickerTitle)),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
             child: SearchField(
               controller: _search,
-              hint: 'Search your chats',
+              hint: context.l10n.contactPickerSearchHint,
               onChanged: (_) => setState(() {}),
             ),
           ),
           Expanded(
             child: people.isEmpty
-                ? const EmptyState(
+                ? EmptyState(
                     icon: Icons.person_search_rounded,
-                    title: 'No one to share',
-                    message: 'You can share people you have a chat with.',
+                    title: context.l10n.contactPickerEmptyTitle,
+                    message: context.l10n.contactPickerEmptyMessage,
                   )
                 : ListView.builder(
                     itemCount: people.length,

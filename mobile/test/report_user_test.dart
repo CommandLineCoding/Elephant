@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/chat/report_user.dart';
 import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/services/reports.dart';
@@ -113,6 +114,7 @@ void main() {
         MultiProvider(
           providers: [ChangeNotifierProvider(create: (_) => ThemeProvider())],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: Builder(
               builder: (context) => Scaffold(

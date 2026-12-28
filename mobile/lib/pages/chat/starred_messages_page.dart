@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/widgets/ui/surfaces.dart';
 
 import '../../controllers/auth_state.dart';
@@ -55,7 +56,7 @@ class _StarredMessagesPageState extends State<StarredMessagesPage> {
   Widget build(BuildContext context) {
     final inbox = context.watch<InboxController>();
     return Scaffold(
-      appBar: const ElephantAppBar(title: Text('Starred messages')),
+      appBar: ElephantAppBar(title: Text(context.l10n.starredTitle)),
       body: FutureBuilder<List<StarredEntry>>(
         future: _entries,
         builder: (context, snapshot) {
@@ -71,12 +72,11 @@ class _StarredMessagesPageState extends State<StarredMessagesPage> {
                 e,
           ];
           if (entries.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.star_outline_rounded,
               illustration: 'assets/illustrations/no_starred.svg',
-              title: 'No starred messages',
-              message:
-                  'Long-press a message and choose Star to keep it here. Only you can see them.',
+              title: context.l10n.starredEmptyTitle,
+              message: context.l10n.starredEmptyMessage,
             );
           }
           return ListView.separated(
@@ -86,18 +86,21 @@ class _StarredMessagesPageState extends State<StarredMessagesPage> {
               final entry = entries[index];
               final chat = _chatOf(inbox, entry.chatId)!;
               final chatName = chat.title.isEmpty
-                  ? (chat.username ?? 'Chat')
+                  ? (chat.username ?? context.l10n.starredUnnamedChat)
                   : chat.title;
               final mine = entry.message.isFrom(
                 context.read<AuthState>().currentUser?.id,
               );
               final sender = mine
-                  ? 'You'
+                  ? context.l10n.starredYou
                   : chat.isGroup
                   ? context.read<GroupDetailsController>().nameFor(
                       entry.message.senderId,
                     )
                   : chatName;
+              final from = widget.chatId == null && chat.isGroup
+                  ? context.l10n.starredSenderInChat(sender, chatName)
+                  : sender;
               return ListTile(
                 title: Text(
                   entry.message.summary,
@@ -105,11 +108,10 @@ class _StarredMessagesPageState extends State<StarredMessagesPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 subtitle: Text(
-                  '$sender${widget.chatId == null && chat.isGroup ? ' in $chatName' : ''}'
-                  ' · ${DateFormat.yMMMd().add_jm().format(entry.message.createdAt)}',
+                  '$from · ${DateFormat.yMMMd().add_jm().format(entry.message.createdAt)}',
                 ),
                 trailing: IconButton(
-                  tooltip: 'Remove star',
+                  tooltip: context.l10n.starredRemove,
                   icon: Icon(Icons.star_rounded, color: context.colors.primary),
                   onPressed: () => StarredMessages.instance.setStarred(
                     entry.chatId,
