@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/auth/login_page.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -146,6 +147,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppThemes.getTheme(ThemeType.values.first),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: const LoginPage(),
           ),
         ),

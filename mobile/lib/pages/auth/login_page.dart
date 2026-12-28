@@ -4,6 +4,7 @@ import 'package:mobile/services/motion_settings.dart';
 import 'package:mobile/widgets/two_factor_step.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/settings/appearance.dart';
 import 'package:mobile/pages/settings/server_settings.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -169,7 +170,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
           ),
           _LabeledField(
-            label: 'Username',
+            label: context.l10n.authUsername,
             child: TextFormField(
               controller: _usernameController,
               textInputAction: TextInputAction.next,
@@ -185,10 +186,10 @@ class _LoginPageState extends State<LoginPage> {
               ],
               decoration: InputDecoration(
                 hintText: registering
-                    ? 'letters and numbers'
-                    : 'e.g. alex.4821',
+                    ? context.l10n.authUsernameHintRegister
+                    : context.l10n.authUsernameHintSignIn,
                 helperText: registering
-                    ? 'A 4-digit tag is added for you, e.g. alex.4821'
+                    ? context.l10n.authUsernameTagHelp
                     : null,
                 helperMaxLines: 2,
               ),
@@ -203,14 +204,14 @@ class _LoginPageState extends State<LoginPage> {
                 ? Padding(
                     padding: const EdgeInsets.only(top: Insets.lg),
                     child: _LabeledField(
-                      label: 'Display name',
+                      label: context.l10n.authDisplayName,
                       child: TextFormField(
                         controller: _displayNameController,
                         textInputAction: TextInputAction.next,
                         textCapitalization: TextCapitalization.words,
                         maxLength: 100,
-                        decoration: const InputDecoration(
-                          hintText: 'How others see you',
+                        decoration: InputDecoration(
+                          hintText: context.l10n.authDisplayNameHint,
                           counterText: '',
                         ),
                         validator: AuthState.validateDisplayName,
@@ -221,7 +222,7 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: Insets.lg),
           _LabeledField(
-            label: 'Password',
+            label: context.l10n.authPassword,
             child: TextFormField(
               controller: _passwordController,
               obscureText: _obscurePassword,
@@ -229,10 +230,14 @@ class _LoginPageState extends State<LoginPage> {
               onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 helperText: registering
-                    ? 'At least ${ServerLimits.passwordMin} characters'
+                    ? context.l10n.authPasswordMinLength(
+                        ServerLimits.passwordMin,
+                      )
                     : null,
                 suffixIcon: IconButton(
-                  tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                  tooltip: _obscurePassword
+                      ? context.l10n.authShowPassword
+                      : context.l10n.authHidePassword,
                   icon: Icon(
                     _obscurePassword
                         ? Icons.visibility_outlined
@@ -249,7 +254,9 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: Insets.xl),
           PrimaryButton(
-            label: registering ? 'Register' : 'Sign in',
+            label: registering
+                ? context.l10n.authRegister
+                : context.l10n.authSignIn,
             isLoading: auth.isLoading,
             onPressed: _submit,
           ),
@@ -267,7 +274,10 @@ class _LoginPageState extends State<LoginPage> {
             const Expanded(child: Divider()),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Insets.md),
-              child: Text('or continue with', style: context.text.bodySmall),
+              child: Text(
+                context.l10n.authOrContinueWith,
+                style: context.text.bodySmall,
+              ),
             ),
             const Expanded(child: Divider()),
           ],
@@ -305,7 +315,7 @@ class _LoginPageState extends State<LoginPage> {
                   MaterialPageRoute(builder: (_) => const LinkToAccountPage()),
                 ),
           icon: const Icon(Icons.qr_code_2_rounded),
-          label: const Text('Link to an existing account'),
+          label: Text(context.l10n.authLinkToExisting),
         ),
       ],
     );
@@ -336,7 +346,7 @@ class _TopBar extends StatelessWidget {
           Text('Elephant', style: context.text.titleMedium),
           const Spacer(),
           IconButton(
-            tooltip: 'Appearance',
+            tooltip: context.l10n.authAppearance,
             icon: const Icon(Icons.palette_outlined),
             color: context.colors.onSurfaceVariant,
             onPressed: onAppearance,
@@ -369,15 +379,17 @@ class _Heading extends StatelessWidget {
         children: [
           Text(
             isRegister
-                ? 'Create your account'
-                : (returning ? 'Welcome back' : 'Sign in to Elephant'),
+                ? context.l10n.authRegisterTitle
+                : (returning
+                      ? context.l10n.authWelcomeBack
+                      : context.l10n.authSignInTitle),
             style: context.text.headlineMedium,
           ),
           const SizedBox(height: Insets.sm),
           Text(
             isRegister
-                ? 'Your keys are made on this device and stay on it.'
-                : 'Private conversations, end-to-end encrypted.',
+                ? context.l10n.authRegisterSubtitle
+                : context.l10n.authSignInSubtitle,
             style: context.text.bodyLarge?.copyWith(
               color: context.colors.onSurfaceVariant,
             ),
@@ -431,7 +443,7 @@ class _ClosedNote extends StatelessWidget {
           const SizedBox(width: Insets.md),
           Expanded(
             child: Text(
-              "This server isn't accepting new accounts.",
+              context.l10n.authRegistrationClosed,
               style: context.text.bodyMedium,
             ),
           ),
@@ -457,9 +469,19 @@ class _ModeTabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _tab(context, 'Sign in', !isRegister, () => onChanged(false)),
+          _tab(
+            context,
+            context.l10n.authSignIn,
+            !isRegister,
+            () => onChanged(false),
+          ),
           const SizedBox(width: Insets.xl),
-          _tab(context, 'Register', isRegister, () => onChanged(true)),
+          _tab(
+            context,
+            context.l10n.authRegister,
+            isRegister,
+            () => onChanged(true),
+          ),
         ],
       ),
     );
@@ -586,12 +608,12 @@ class _ServerRow extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Server', style: context.text.bodySmall),
+              Text(context.l10n.authServer, style: context.text.bodySmall),
               const SizedBox(width: Insets.sm),
               Flexible(
                 child: Text(
                   Env.isDefaultServer
-                      ? 'Elephant Cloud'
+                      ? context.l10n.authDefaultServer
                       : '${Env.host}:${Env.port}',
                   overflow: TextOverflow.ellipsis,
                   style: context.text.bodySmall?.copyWith(

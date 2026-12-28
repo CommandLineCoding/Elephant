@@ -6,6 +6,7 @@ import '../../controllers/auth_state.dart';
 import '../../controllers/linking_controller.dart';
 import '../../core/constants.dart';
 import '../../core/link_codes.dart';
+import '../../l10n/l10n.dart';
 import '../../services/device_name.dart';
 import '../../services/signal_service.dart';
 import '../../themes/app_themes.dart';
@@ -71,7 +72,7 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const ElephantAppBar(title: Text('Link to an account')),
+      appBar: ElephantAppBar(title: Text(context.l10n.authLinkTitle)),
       body: ScreenBackground(
         child: ListenableBuilder(
           listenable: _linking,
@@ -89,27 +90,25 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
       case LinkingStage.unavailable:
         return EmptyState(
           icon: Icons.link_off_rounded,
-          title: 'This server doesn\'t allow linking',
-          message:
-              'Linking a device has to be turned on by whoever runs this '
-              'server. You can sign in with your password instead.',
-          actionLabel: 'Back',
+          title: context.l10n.authLinkUnavailableTitle,
+          message: context.l10n.authLinkUnavailableMessage,
+          actionLabel: context.l10n.actionBack,
           onAction: () => Navigator.pop(context),
         );
       case LinkingStage.expired:
         return EmptyState(
           icon: Icons.timer_off_outlined,
-          title: 'The code ran out',
-          message: 'Codes last five minutes. Make a new one to try again.',
-          actionLabel: 'Make a new code',
+          title: context.l10n.authLinkExpiredTitle,
+          message: context.l10n.authLinkExpiredMessage,
+          actionLabel: context.l10n.authLinkNewCode,
           onAction: _linking.start,
         );
       case LinkingStage.failed:
         return EmptyState(
           icon: Icons.error_outline_rounded,
-          title: 'Couldn\'t link this device',
-          message: _linking.error ?? 'Something went wrong.',
-          actionLabel: 'Try again',
+          title: context.l10n.authLinkFailedTitle,
+          message: _linking.error ?? context.l10n.authLinkFailedMessage,
+          actionLabel: context.l10n.actionTryAgain,
           onAction: _linking.start,
         );
       case LinkingStage.approved:
@@ -125,8 +124,7 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
       children: [
         const SizedBox(height: Insets.md),
         Text(
-          'On the phone that has your account, open Settings, then Account, '
-          'then Linked devices, then Link a device, and scan this code.',
+          context.l10n.authLinkScanSteps,
           textAlign: TextAlign.center,
           style: context.text.bodyMedium?.copyWith(
             color: context.colors.onSurfaceVariant,
@@ -146,7 +144,7 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
         ),
         const SizedBox(height: Insets.xl),
         Text(
-          'The other phone will show this code too. Only approve it if they match.',
+          context.l10n.authLinkCompareCodes,
           textAlign: TextAlign.center,
           style: context.text.labelLarge,
         ),
@@ -170,7 +168,7 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
         ),
         const SizedBox(height: Insets.sm),
         Text(
-          'Waiting for the other phone',
+          context.l10n.authLinkWaiting,
           textAlign: TextAlign.center,
           style: context.text.bodySmall,
         ),

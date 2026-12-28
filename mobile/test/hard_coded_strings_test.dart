@@ -8,7 +8,6 @@ const notMovedYet = [
   'lib/controllers',
   'lib/core',
   'lib/main.dart',
-  'lib/pages/auth',
   'lib/pages/call',
   'lib/pages/chat',
   'lib/pages/home',
@@ -18,6 +17,9 @@ const notMovedYet = [
   'lib/services',
   'lib/widgets',
 ];
+
+/// Names that read the same in every language, so they stay in the code.
+const _names = {'Elephant', 'GitHub', 'Google'};
 
 /// A string literal passed where the person reads it: the text of a Text
 /// widget, a tooltip, a hint, a dialog title, a snack bar and so on.
@@ -40,7 +42,8 @@ List<({int line, String text})> hardCodedStrings(String source) {
   final code = source.replaceAll(_comment, '');
   return [
     for (final match in _userVisible.allMatches(code))
-      if (_letter.hasMatch(match.group(2)!.replaceAll(_interpolation, '')))
+      if (!_names.contains(match.group(2)) &&
+          _letter.hasMatch(match.group(2)!.replaceAll(_interpolation, '')))
         (
           line: '\n'.allMatches(code.substring(0, match.start)).length + 1,
           text: match.group(2)!,
@@ -128,6 +131,17 @@ void main() {
     test('reports the line of each string', () {
       expect(hardCodedStrings("a;\nb;\nText('Hi')").single.line, 3);
       expect(hardCodedStrings("a;\n\n\n  // c\nText('Hi')").single.line, 5);
+    });
+
+    test('leaves out names on their own, not inside a sentence', () {
+      expect(
+        texts('''
+          Text('Elephant'),
+          _OAuthButton(label: 'GitHub'),
+          Text('Sign in to Elephant'),
+        '''),
+        ['Sign in to Elephant'],
+      );
     });
 
     test('leaves out variables, interpolations, keys and comments', () {
