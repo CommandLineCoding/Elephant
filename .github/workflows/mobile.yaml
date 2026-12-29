@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Same version as the release workflow, so checks and releases agree.
       - name: Set up Flutter
