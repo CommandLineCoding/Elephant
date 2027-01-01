@@ -1215,10 +1215,34 @@ class ActiveChatController extends ChangeNotifier {
         whereArgs: [messageId],
       );
       await db.delete('action_queue', where: 'id = ?', whereArgs: [messageId]);
+      final chat = await db.query(
+        'messages',
+        columns: ['chat_id'],
+        where: 'id = ?',
+        whereArgs: [messageId],
+        limit: 1,
+      );
+      if (chat.isEmpty) return;
+      final chatId = chat.first['chat_id'] as String;
+      final waiting = await db.query(
+        'messages',
+        columns: ['id'],
+        where: 'chat_id = ? AND sync_status = ?',
+        whereArgs: [chatId, 'pending'],
+        limit: 1,
+      );
+      if (waiting.isEmpty) onChatSent?.call(chatId);
     } catch (e) {
       debugPrint("Failed to update DB sync status: $e");
     }
   }
+
+  /// Called when the server has every message sent in a chat, so the chat list
+  /// can show it as sent (set from main.dart).
+  void Function(String chatId)? onChatSent;
+
+  /// Whether a message sent in the open chat still waits for the server.
+  bool get hasUnsent => _activeChat.any((m) => m.isPending);
 
   void closeChat(String closedChatId) {
     if (currentChatUserId != closedChatId) return;

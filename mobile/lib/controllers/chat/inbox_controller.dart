@@ -368,6 +368,17 @@ class InboxController extends ChangeNotifier {
     _saveItem(item);
   }
 
+  /// The server has every message we sent in [chatId].
+  void markInboxItemAsSent(String chatId) {
+    final index = inbox.indexWhere((item) => item.id == chatId);
+    if (index == -1) return;
+    final item = inbox[index];
+    if (item.lastMessageSyncStatus != 'pending') return;
+    item.lastMessageSyncStatus = 'synced';
+    notifyListeners();
+    _saveItem(item);
+  }
+
   /// Our last message in [chatId] was read by the other side.
   void markInboxItemAsRead(String chatId) {
     final index = inbox.indexWhere((item) => item.id == chatId);

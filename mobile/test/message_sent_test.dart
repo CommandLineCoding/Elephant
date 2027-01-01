@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/services/chat/chat_event_handler.dart';
 import 'package:mobile/services/ws_service.dart';
 
@@ -80,6 +81,37 @@ void main() {
         'features': ['message_sent'],
       });
       expect(await ws.confirmsSends(), isTrue);
+    });
+  });
+
+  group('the chat list', () {
+    InboxItem item(String status, {String sender = 'me'}) => InboxItem(
+      id: 'c1',
+      title: 'Ava',
+      lastMessage: 'Booked the cabin',
+      timestamp: DateTime(2027),
+      isGroup: false,
+      lastMessageSender: sender,
+      lastMessageSyncStatus: status,
+    );
+
+    test('shows a waiting message as sent once the server has it', () {
+      final inbox = InboxController()..inbox = [item('pending')];
+      var changes = 0;
+      inbox.addListener(() => changes++);
+      inbox.markInboxItemAsSent('c1');
+      expect(inbox.inbox.single.lastMessageSyncStatus, 'synced');
+      expect(changes, 1);
+    });
+
+    test('leaves other chats and sent messages alone', () {
+      final inbox = InboxController()..inbox = [item('synced')];
+      var changes = 0;
+      inbox.addListener(() => changes++);
+      inbox.markInboxItemAsSent('c1');
+      inbox.markInboxItemAsSent('nobody');
+      expect(inbox.inbox.single.lastMessageSyncStatus, 'synced');
+      expect(changes, 0);
     });
   });
 }
