@@ -28,6 +28,8 @@ import 'package:mobile/services/starred_messages.dart';
 import 'chat_harness.dart';
 import 'fake_db.dart';
 
+import 'support/direct_message.dart';
+
 /// Answers every request with [body].
 class _Server implements HttpClientAdapter {
   Object body = const {'success': true, 'data': []};
@@ -90,6 +92,8 @@ class _Stars implements StarredStore {
 }
 
 void main() {
+  readDirectMessages();
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FakeDb db;
@@ -275,7 +279,7 @@ void main() {
           'id': 'm1',
           'sender_id': 'u2',
           'receiver_id': 'me',
-          'content': MessageEnvelope.plain('hello'),
+          'content': directMessage('hello'),
           'created_at': '2026-05-01T10:00:00Z',
           'delivered_at': '2026-05-01T10:00:01Z',
         },

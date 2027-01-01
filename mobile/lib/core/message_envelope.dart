@@ -29,6 +29,10 @@ class MessageEnvelope {
 
   bool get isSenderKey => type == senderKeyType;
 
+  /// A libsignal message for one device: `whisperType` (2) or `prekeyType` (3).
+  /// Nothing else is accepted in a direct chat.
+  bool get isSignal => type == 2 || type == 3;
+
   String encode() => jsonEncode({'type': type, 'ciphertext': body});
 
   static String plain(String text) =>
@@ -81,4 +85,11 @@ class MessageEnvelope {
   static const String waitingForKey = 'Waiting for the encryption key';
 
   static String locked(String reason) => '$lockedPrefix$reason';
+
+  /// Shown for a direct message that didn't arrive encrypted.
+  static const String notEncrypted =
+      "This message wasn't encrypted, so it isn't shown";
+
+  /// Stands in for a quoted text that hasn't been decrypted on this phone.
+  static const String hiddenQuote = '${lockedPrefix}Encrypted message';
 }

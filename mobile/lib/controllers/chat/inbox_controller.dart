@@ -256,7 +256,11 @@ class InboxController extends ChangeNotifier {
         final serverPreview = json['last_message']?.toString() ?? '';
         final me = currentUserIdProvider().toLowerCase();
         final preview = chatListPreview(
-          serverPreview: MessageEnvelope.preview(serverPreview, fallback: ''),
+          // Only a group's preview can be read from what the server holds. A
+          // direct chat's comes from the messages decrypted on this phone.
+          serverPreview: json['type'] == 'group'
+              ? MessageEnvelope.preview(serverPreview, fallback: '')
+              : '',
           deleted: json['last_message_deleted'] == true,
           local: latestLocal[id],
           mine:

@@ -76,7 +76,8 @@ void main() {
       });
       expect(msg.isEdited, isTrue);
       expect(msg.replyToMessageId, 'c0');
-      expect(msg.quotedMessage!.content, 'yo');
+      // Direct: the server's quoted text isn't shown.
+      expect(msg.quotedMessage!.content, MessageEnvelope.hiddenQuote);
       expect(msg.isFrom('U1'), isTrue);
     });
 

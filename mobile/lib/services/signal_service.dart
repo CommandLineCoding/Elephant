@@ -621,15 +621,20 @@ class SignalService {
     ).encode();
   }
 
+  /// Tests read direct messages with this, in place of a Signal session.
+  @visibleForTesting
+  String Function(String body)? directReader;
+
   /// Texts decrypted lately (or being decrypted), by sender and ciphertext. A
   /// ratchet reads a message once, and the same one can arrive live and in a
   /// history page at the same time.
   final Map<String, Future<String>> _decoded = {};
   static const int _decodedKept = 200;
 
-  /// Turns wire content into readable text. Plaintext envelopes (groups) are
-  /// unwrapped, Signal envelopes are decrypted, and failures become a
-  /// [MessageEnvelope.locked] placeholder instead of throwing.
+  /// Turns wire content into readable text. Without a [groupId] the message is
+  /// direct, and only a Signal envelope is read. Group messages in plaintext are
+  /// unwrapped. Failures become a [MessageEnvelope.locked] placeholder instead
+  /// of throwing.
   Future<String> decodeIncoming(
     String senderId,
     String content, {
@@ -637,6 +642,10 @@ class SignalService {
     int senderDevice = 1,
   }) async {
     final envelope = MessageEnvelope.tryParse(content);
+    if ((groupId == null || groupId.isEmpty) &&
+        !(envelope?.isSignal ?? false)) {
+      return MessageEnvelope.locked(MessageEnvelope.notEncrypted);
+    }
     if (envelope == null) return content;
     if (envelope.isPlaintext) return envelope.body;
 
@@ -667,6 +676,9 @@ class SignalService {
     if (envelope.isSenderKey) {
       return _decodeGroup(groupId, senderId, senderDevice, envelope);
     }
+
+    final reader = directReader;
+    if (reader != null) return reader(envelope.body);
 
     try {
       return await _serial(() => _decrypt(senderId, senderDevice, envelope));
