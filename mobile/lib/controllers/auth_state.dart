@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:mobile/controllers/linking_controller.dart';
 import 'package:flutter/material.dart';
@@ -92,18 +93,30 @@ class AuthState extends ChangeNotifier {
 
   final Dio _healthClient;
 
-  /// [healthClient] is for tests; the app uses the default.
-  AuthState({@visibleForTesting Dio? healthClient})
-    : _healthClient =
-          healthClient ??
-          ProxySettings.instance.route(
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 6),
-                receiveTimeout: const Duration(seconds: 6),
-              ),
-            ),
-          ) {
+  /// Asks whether the chats and keys of whoever used this phone before may be
+  /// erased to sign in as [newUsername] (null when it isn't known yet). Set from
+  /// main.dart; without it the answer is no.
+  Future<bool> Function(String? newUsername)? confirmReplace;
+
+  final Future<bool> Function(Uri url) _openBrowser;
+
+  /// [healthClient] and [openBrowser] are for tests; the app uses the default.
+  AuthState({
+    @visibleForTesting Dio? healthClient,
+    @visibleForTesting Future<bool> Function(Uri url)? openBrowser,
+  }) : _openBrowser =
+           openBrowser ??
+           ((url) => launchUrl(url, mode: LaunchMode.externalApplication)),
+       _healthClient =
+           healthClient ??
+           ProxySettings.instance.route(
+             Dio(
+               BaseOptions(
+                 connectTimeout: const Duration(seconds: 6),
+                 receiveTimeout: const Duration(seconds: 6),
+               ),
+             ),
+           ) {
     AuthService.onSessionExpired = logoutSilently;
     _initDeepLinks();
   }
@@ -324,26 +337,64 @@ class AuthState extends ChangeNotifier {
     return _token;
   }
 
-  /// Stores the token pair, loads the profile and publishes E2EE keys.
-  Future<bool> _completeSignIn(String accessToken, String refreshToken) async {
-    await _authService.saveTokens(accessToken, refreshToken);
-    _token = accessToken;
-    await loadUserProfile();
+  /// Whether signing in may go ahead for someone who might not be the last
+  /// person who used this phone. Call before anything of theirs is erased.
+  Future<bool> confirmReplacing(
+    String? newUserId, [
+    String? newUsername,
+  ]) async {
+    final lastUserId = await _storage.read(key: "last_user_id");
+    if (lastUserId == null || lastUserId == newUserId) return true;
+    return await confirmReplace?.call(newUsername) ?? false;
+  }
 
-    if (_currentUser == null) {
+  /// Loads the profile, then saves the token pair and publishes E2EE keys.
+  /// Nothing is saved or erased, and the app stays on the sign-in screen, until
+  /// it is settled that this account may use the phone.
+  Future<bool> _completeSignIn(String accessToken, String refreshToken) async {
+    _authService.holdTokens(accessToken, refreshToken);
+
+    UserModel user;
+    Map<String, dynamic> userData;
+    try {
+      userData = ApiService.dataMap((await ApiService().getMe()).data);
+      user = UserModel.fromJson(userData);
+    } catch (e) {
+      debugPrint("Profile fetch failed while signing in: $e");
       _errorMessage = "Signed in, but your profile couldn't be loaded.";
-      _token = null;
       await _authService.logout();
       return false;
     }
 
     // Keys on this device belong to whoever signed in last.
     final lastUserId = await _storage.read(key: "last_user_id");
-    if (lastUserId != null && lastUserId != _currentUser!.id) {
+    final replacing = lastUserId != null && lastUserId != user.id;
+    if (!await confirmReplacing(user.id, user.username)) {
+      final created = newlyRegisteredUsername;
+      newlyRegisteredUsername = null;
+      _errorMessage = created == null
+          ? "Sign-in cancelled. Nothing on this phone was changed."
+          : "Your account $created was created, but you aren't signed in. "
+                "Nothing on this phone was changed.";
+      await _endThisSession();
+      await _authService.logout();
+      return false;
+    }
+
+    // The tokens may have been refreshed while the question was open.
+    await _authService.saveTokens(
+      await _authService.getToken() ?? accessToken,
+      await _authService.getRefreshToken() ?? refreshToken,
+    );
+    if (replacing) {
       await SignalService().wipeLocalKeys();
       await DatabaseHelper.instance.wipeChatData();
     }
-    await _storage.write(key: "last_user_id", value: _currentUser!.id);
+    await _storage.write(key: "last_user_id", value: user.id);
+    await _authService.saveUserProfile(jsonEncode(userData));
+    _token = await _authService.getToken();
+    _currentUser = user;
+    notifyListeners();
 
     await SignalService().ensureKeysPublished();
     unawaited(PushService.instance.onSignedIn());
@@ -469,14 +520,28 @@ class AuthState extends ChangeNotifier {
     );
   }
 
+  static const String _pendingKey = "oauth_pending";
+
+  /// How long a sign-in started in the browser may take.
+  static const Duration _pendingFor = Duration(minutes: 10);
+
   Future<void> handleOAuthLogin(String provider) async {
     _errorMessage = null;
     notifyListeners();
 
     try {
-      final launched = await launchUrl(
-        Uri.parse("${Env.httpBaseUrl}/auth/$provider"),
-        mode: LaunchMode.externalApplication,
+      // A value only this sign-in knows. The link that comes back has to carry
+      // it. Saved, because the app may be closed while the browser is open.
+      final random = Random.secure();
+      final state = base64Url
+          .encode(List.generate(32, (_) => random.nextInt(256)))
+          .replaceAll('=', '');
+      await _storage.write(
+        key: _pendingKey,
+        value: '$state ${DateTime.now().millisecondsSinceEpoch}',
+      );
+      final launched = await _openBrowser(
+        Uri.parse("${Env.httpBaseUrl}/auth/$provider?app_state=$state"),
       );
       if (!launched) {
         _errorMessage = "Couldn't open the browser for $provider sign-in.";
@@ -488,26 +553,64 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  /// The value of the sign-in this phone is waiting for, if any.
+  Future<String?> _pendingState() async {
+    final parts = (await _storage.read(key: _pendingKey))?.split(' ');
+    if (parts == null || parts.length != 2) return null;
+    final started = int.tryParse(parts[1]);
+    if (started == null) return null;
+    final age = DateTime.now().millisecondsSinceEpoch - started;
+    return age >= 0 && age <= _pendingFor.inMilliseconds ? parts[0] : null;
+  }
+
+  bool _handlingLink = false;
+
+  /// Takes the link that ends a browser sign-in. Anyone can make such a link,
+  /// so it counts only while this phone is signed out and waiting for one, and
+  /// only with the value that sign-in sent. Anything else is ignored.
   Future<bool> handleOAuthCallback(Uri uri) async {
-    final accessToken = uri.queryParameters['access_token'];
-    final refreshToken = uri.queryParameters['refresh_token'];
+    if (_handlingLink) return false;
+    _handlingLink = true;
+    try {
+      // The saved session may not be loaded yet when the app was just opened.
+      if (_token != null || await _storage.read(key: "access_token") != null) {
+        return false;
+      }
+      final expected = await _pendingState();
+      if (expected == null) return false;
 
-    if (accessToken == null || refreshToken == null) {
-      _errorMessage =
-          uri.queryParameters['error'] ?? "Sign-in was cancelled or failed.";
+      final accessToken = uri.queryParameters['access_token'];
+      final refreshToken = uri.queryParameters['refresh_token'];
+      if (accessToken == null || refreshToken == null) {
+        _errorMessage = "Sign-in was cancelled or failed.";
+        notifyListeners();
+        return false;
+      }
+      final state = uri.queryParameters['app_state'];
+      if (state != expected) {
+        // No value at all is what a server that doesn't send it back gives.
+        if (state == null) {
+          _errorMessage =
+              "This server has to be updated before this sign-in works.";
+          notifyListeners();
+        }
+        return false;
+      }
+      // One use only.
+      await _storage.delete(key: _pendingKey);
+
+      _isLoading = true;
+      _errorMessage = null;
       notifyListeners();
-      return false;
+
+      final success = await _completeSignIn(accessToken, refreshToken);
+
+      _isLoading = false;
+      notifyListeners();
+      return success;
+    } finally {
+      _handlingLink = false;
     }
-
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
-    final success = await _completeSignIn(accessToken, refreshToken);
-
-    _isLoading = false;
-    notifyListeners();
-    return success;
   }
 
   Future<void> logout() async {

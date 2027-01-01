@@ -91,6 +91,7 @@ Future<void> main(List<String> args) async {
     ..onMessageEdited = inboxController.updatePreviewForEdit
     ..onMessageDeleted = (_) => inboxController.loadInbox();
 
+  authState.confirmReplace = confirmReplacingPhone;
   authState.onSessionEnded = () {
     inboxController.clearInbox();
     activeChatController.reset();
@@ -321,6 +322,26 @@ class MyApp extends StatelessWidget {
       },
     );
   }
+}
+
+/// Asks before the chats and keys on this phone are erased for another account.
+Future<bool> confirmReplacingPhone(String? newUsername) async {
+  // A sign-in link can open the app before its first screen is up.
+  for (var i = 0; i < 100 && appNavigatorKey.currentContext == null; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+  final context = appNavigatorKey.currentContext;
+  if (context == null || !context.mounted) return false;
+  final who = newUsername ?? 'another account';
+  return confirmAction(
+    context,
+    title: 'Erase the chats on this phone?',
+    message:
+        'Someone used Elephant on this phone before. Continuing with $who '
+        'erases their chats and encryption keys from it. This can\'t be undone.',
+    confirmLabel: 'Erase and continue',
+    destructive: true,
+  );
 }
 
 class SessionGateway extends StatefulWidget {

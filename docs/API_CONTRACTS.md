@@ -456,6 +456,8 @@ Starts the OAuth sign-in flow. The app opens this URL in a browser.
 
 Redirects to the provider's consent screen. It also sets an `oauth_state` cookie (HttpOnly, SameSite=Lax, 5 minutes) that the callback validates.
 
+The app adds `?app_state=<value>`, a new random value for each sign-in (16 to 128 characters of `A-Z a-z 0-9 _ -`). The server returns it unchanged in the link of the callback page, and the app ignores a link that doesn't carry the value it sent.
+
 #### `400 Bad Request`
 
 ```json
@@ -486,7 +488,7 @@ For GitHub this is the account's primary email, and for Google `verified_email` 
 Returns an HTML handoff page that opens the app with the token pair:
 
 ```
-elephant://oauth-callback?access_token=<access_token>&refresh_token=<refresh_token>
+elephant://oauth-callback?access_token=<access_token>&refresh_token=<refresh_token>&app_state=<app_state>
 ```
 
 On Android, the page first tries an `intent://…#Intent;scheme=elephant;package=in.commandlinecoding.elephant;end;` URL, then falls back to the custom scheme.
