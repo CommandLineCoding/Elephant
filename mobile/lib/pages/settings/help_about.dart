@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 class HelpAboutPage extends StatelessWidget {
   const HelpAboutPage({super.key});
 
-  static const String appVersion = '1.1.3';
+  static const String appVersion = '1.1.4';
   static const String githubUrl =
       'https://github.com/commandlinecoding/elephant';
 
