@@ -548,6 +548,32 @@ var saveChat = func(ctx context.Context, msg models.WSMessage, plan *copyPlan, s
 	return repository.StoreChatCopies(ctx, msg, senderDevice, plan.ContentDevice, plan.Others())
 }
 
+// sentFrame tells the sender that a message was taken: stored, or dropped
+// without telling them because they are blocked. Until it comes, the app keeps
+// the message and sends it again after reconnecting, so a message sent into a
+// connection that has silently died is not lost.
+func sentFrame(msg models.WSMessage) []byte {
+	b, _ := json.Marshal(map[string]interface{}{
+		"type":       "message_sent",
+		"message_id": msg.MessageID,
+	})
+	return b
+}
+
+// serverFeatures are the things this server does that older ones don't. They
+// are sent in the hello frame when a connection opens, so the app knows what to
+// wait for.
+var serverFeatures = []string{"message_sent"}
+
+// helloFrame is the first frame on every connection.
+func helloFrame() []byte {
+	b, _ := json.Marshal(map[string]interface{}{
+		"type":     "hello",
+		"features": serverFeatures,
+	})
+	return b
+}
+
 // sendFailedFrame is what the sender is told when a message wasn't accepted.
 func sendFailedFrame(msg models.WSMessage) []byte {
 	m := map[string]interface{}{
@@ -570,6 +596,8 @@ func (c *WSClient) ReadPump() {
 		Hub.Unregister <- c
 		c.Close()
 	}()
+
+	c.trySend(helloFrame())
 
 	c.Conn.SetReadLimit(maxSignalSize)
 	_ = c.Conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -691,8 +719,9 @@ func (c *WSClient) ReadPump() {
 			}
 
 			// A blocked sender's direct message is dropped: not stored, not
-			// delivered, no push. They aren't told.
+			// delivered, no push. They aren't told: it is confirmed like any other.
 			if incoming.GroupID == "" && blockedBy(context.Background(), incoming.ReceiverID, c.UserID) {
+				c.trySend(sentFrame(incoming))
 				continue
 			}
 
@@ -744,6 +773,7 @@ func (c *WSClient) ReadPump() {
 				c.trySend(sendFailedFrame(incoming))
 				continue
 			}
+			c.trySend(sentFrame(incoming))
 
 			// encode is the frame a recipient gets, for the content it is to read.
 			var quoted *models.QuotedMessage
