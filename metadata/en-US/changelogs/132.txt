@@ -1,0 +1,3 @@
+- Important: a sign-in link can no longer switch your account or erase your chats. Update your server before this app
+- New: choose the app's language. Translation into Hindi, Bengali and 11 more Indian languages has started
+- Fixes for messages, groups, calls, app lock, proxy and right-to-left languages
