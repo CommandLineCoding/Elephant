@@ -397,7 +397,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
           ),
           const SizedBox(height: Insets.lg),
           Text(
-            '${widget.members.length + 1} members including you. Group messages are end-to-end encrypted once everyone has the latest Elephant.',
+            '${widget.members.length + 1} members including you. Group messages are end-to-end encrypted, and everyone needs a recent version of Elephant.',
             style: context.text.bodySmall?.copyWith(
               color: context.colors.onSurfaceVariant,
             ),

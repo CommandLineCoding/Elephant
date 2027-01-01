@@ -625,16 +625,20 @@ class SignalService {
   @visibleForTesting
   String Function(String body)? directReader;
 
+  /// Tests read group messages with this, in place of sender keys.
+  @visibleForTesting
+  String Function(String body)? groupReader;
+
   /// Texts decrypted lately (or being decrypted), by sender and ciphertext. A
   /// ratchet reads a message once, and the same one can arrive live and in a
   /// history page at the same time.
   final Map<String, Future<String>> _decoded = {};
   static const int _decodedKept = 200;
 
-  /// Turns wire content into readable text. Without a [groupId] the message is
-  /// direct, and only a Signal envelope is read. Group messages in plaintext are
-  /// unwrapped. Failures become a [MessageEnvelope.locked] placeholder instead
-  /// of throwing.
+  /// Turns wire content into readable text. Only encrypted content is read: a
+  /// Signal envelope in a direct chat (no [groupId]), a sender-key envelope in a
+  /// group. Anything else, and any failure, becomes a [MessageEnvelope.locked]
+  /// placeholder instead of throwing.
   Future<String> decodeIncoming(
     String senderId,
     String content, {
@@ -642,12 +646,11 @@ class SignalService {
     int senderDevice = 1,
   }) async {
     final envelope = MessageEnvelope.tryParse(content);
-    if ((groupId == null || groupId.isEmpty) &&
-        !(envelope?.isSignal ?? false)) {
+    final direct = groupId == null || groupId.isEmpty;
+    if (envelope == null ||
+        !(direct ? envelope.isSignal : envelope.isSenderKey)) {
       return MessageEnvelope.locked(MessageEnvelope.notEncrypted);
     }
-    if (envelope == null) return content;
-    if (envelope.isPlaintext) return envelope.body;
 
     final key =
         '${senderId.toLowerCase()}/$senderDevice/${groupId?.toLowerCase()}/$content';
@@ -674,6 +677,8 @@ class SignalService {
     int senderDevice,
   ) async {
     if (envelope.isSenderKey) {
+      final reader = groupReader;
+      if (reader != null) return reader(envelope.body);
       return _decodeGroup(groupId, senderId, senderDevice, envelope);
     }
 

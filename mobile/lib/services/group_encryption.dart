@@ -57,12 +57,21 @@ class PrefsGroupKeyLedger implements GroupKeyLedger {
   }
 }
 
-/// Whether a group message is encrypted, and keeping our group key in step
+/// A group can't be written to: a member's app is too old to read encrypted
+/// group messages.
+class GroupNeedsUpdate implements Exception {
+  const GroupNeedsUpdate();
+
+  static const String message =
+      'Someone in this group has an older version of Elephant. Ask them to '
+      'update, then try again.';
+}
+
+/// Whether a group can be written to, and keeping our group key in step
 /// with who is in the group. See docs/GROUP_E2EE.md.
 ///
-/// A group is encrypted when every member's app supports it; until then its
-/// messages are sent as before, so nobody is cut off by an app that hasn't
-/// updated. Once the server requires encryption, it refuses the rest.
+/// Group messages are only sent encrypted, which needs every member's app to
+/// support it.
 class GroupEncryption {
   /// Kept in the ledger in place of the people who hold our key when it has to
   /// be changed but that didn't work yet. It is no one in the group.
@@ -133,10 +142,10 @@ class GroupEncryption {
         await ledger.save(groupId, {...held, '$_undelivered${_id(userId)}'});
       });
 
-  /// Gets the group ready for a message from us and says whether to encrypt
-  /// it. When it is encrypted, everyone who should hold our key does. Throws
-  /// if the members can't be loaded: sending without knowing could put
-  /// plaintext in an encrypted group.
+  /// Gets the group ready for a message from us. Returns false when a member's
+  /// app can't read encrypted messages, so nothing may be sent. Otherwise
+  /// everyone who should hold our key does. Throws if the members can't be
+  /// loaded.
   Future<bool> prepare(String groupId) => _serial(groupId, () async {
     final members = await _members(groupId);
     if (_unsupporting(members).isNotEmpty) return false;

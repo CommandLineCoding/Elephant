@@ -880,6 +880,8 @@ class ActiveChatController extends ChangeNotifier {
     if (isGroup) {
       try {
         securePayload = await _groupPayload(targetId, cleanContent);
+      } on GroupNeedsUpdate {
+        return (GroupNeedsUpdate.message, null);
       } catch (e) {
         debugPrint("Couldn't prepare a group message: $e");
         return ("Couldn't check who is in this group. Try again.", null);
@@ -1096,14 +1098,15 @@ class ActiveChatController extends ChangeNotifier {
     }
   }
 
-  /// [text] as it goes to the group: encrypted with our group key when every
-  /// member's app supports that, as plain text until then.
+  /// [text] as it goes to the group, encrypted with our group key. Throws
+  /// [GroupNeedsUpdate] when a member's app can't read that: nothing is sent
+  /// unencrypted.
   Future<String> _groupPayload(String groupId, String text) async {
     final encryption = groupEncryption;
     if (encryption != null && await encryption.prepare(groupId)) {
       return SignalService().encryptGroup(groupId, _myId, text);
     }
-    return MessageEnvelope.plain(text);
+    throw const GroupNeedsUpdate();
   }
 
   /// Edits one of our messages via `PUT /api/messages/{id}`. Returns an error
@@ -1151,6 +1154,8 @@ class ActiveChatController extends ChangeNotifier {
       );
       await onMessageEdited?.call(targetId, msg.id, text);
       return null;
+    } on GroupNeedsUpdate {
+      return GroupNeedsUpdate.message;
     } catch (e) {
       debugPrint("Edit message failed: $e");
       return ApiService.errorMessage(e, fallback: "Couldn't edit the message.");

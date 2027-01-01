@@ -570,7 +570,7 @@ class EncryptionNotice extends StatelessWidget {
                   ? 'Messages are end-to-end encrypted. Only you and this contact can read them.'
                   : groupEncrypted == true
                   ? 'Messages are end-to-end encrypted. Only the members of this group can read them.'
-                  : 'Group messages are end-to-end encrypted once everyone in the group has the latest Elephant.',
+                  : 'Group messages are end-to-end encrypted, and everyone in the group needs the latest Elephant.',
               textAlign: TextAlign.center,
               style: context.text.bodySmall?.copyWith(height: 1.45),
             ),

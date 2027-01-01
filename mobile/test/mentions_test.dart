@@ -19,6 +19,7 @@ import 'package:mobile/widgets/home_page_widgets.dart';
 import 'package:provider/provider.dart';
 
 import 'chat_harness.dart';
+import 'support/direct_message.dart';
 
 const meId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
 const aliceId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -69,6 +70,8 @@ class MultiProviderApp extends StatelessWidget {
 }
 
 void main() {
+  readDirectMessages();
+  readGroupMessages();
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(mockPlatformChannels);
 
@@ -299,7 +302,9 @@ void main() {
           'message_id': 'm1',
           'sender_id': bobId,
           'timestamp': DateTime(2026).toIso8601String(),
-          'content': MessageEnvelope.plain(text),
+          'content': extra.containsKey('group_id')
+              ? groupMessage(text)
+              : directMessage(text),
           ...extra,
         });
         return inbox;

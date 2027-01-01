@@ -93,6 +93,7 @@ class _Stars implements StarredStore {
 
 void main() {
   readDirectMessages();
+  readGroupMessages();
 
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -360,7 +361,7 @@ void main() {
             'sender_id': 'u2',
             'group_id': 'g',
             'silent': true,
-            'content': MessageEnvelope.plain('sneaky'),
+            'content': groupMessage('sneaky'),
             'created_at': '2026-05-01T10:00:00Z',
           },
         ],
@@ -374,7 +375,7 @@ void main() {
     });
   });
 
-  test('a group page cached in the background keeps expiry and deletion', () {
+  test('a group page cached in the background keeps deletions only', () {
     final rows = InboxController.groupRowsToCache('g', [
       {
         'id': 'a',
@@ -398,10 +399,9 @@ void main() {
         'expires_at': '2026-04-02T10:00:00Z',
       },
     ], DateTime.utc(2026, 5, 1, 12));
-    expect([for (final r in rows) r['id']], ['a', 'b']);
-    expect(rows.first['expires_at'], isNotNull);
-    expect(rows.first['content'], 'soon gone');
-    expect(rows.last['deleted_at'], isNotNull);
+    expect([for (final r in rows) r['id']], ['b']);
+    expect(rows.single['content'], '');
+    expect(rows.single['deleted_at'], isNotNull);
   });
 
   test('the same message read twice at once is decrypted once', () async {

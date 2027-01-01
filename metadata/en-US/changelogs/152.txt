@@ -1,0 +1,1 @@
+- Group chats now send and show only encrypted messages. Everyone in a group needs a recent version of the app

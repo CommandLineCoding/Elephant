@@ -27,14 +27,12 @@ enum ChatDeletion { forMe, forEveryone, wholeGroup }
 /// says for it, "Sent from another device": the copy is gone from this phone,
 /// the message is not unreadable to anyone but you.
 String chatListPreview({
-  required String serverPreview,
   required bool deleted,
   String? local,
   required bool mine,
   required bool isGroup,
 }) {
   if (deleted) return 'This message was deleted';
-  if (serverPreview.isNotEmpty) return serverPreview;
   if (local != null) return local;
   if (mine && !isGroup) return '🔒 Sent from another device';
   return '🔒 Encrypted message';
@@ -253,14 +251,10 @@ class InboxController extends ChangeNotifier {
         final id = json['id']?.toString() ?? '';
         if (id.isEmpty) continue;
 
-        final serverPreview = json['last_message']?.toString() ?? '';
         final me = currentUserIdProvider().toLowerCase();
+        // What the server holds is never shown: the text comes from the
+        // messages decrypted on this phone.
         final preview = chatListPreview(
-          // Only a group's preview can be read from what the server holds. A
-          // direct chat's comes from the messages decrypted on this phone.
-          serverPreview: json['type'] == 'group'
-              ? MessageEnvelope.preview(serverPreview, fallback: '')
-              : '',
           deleted: json['last_message_deleted'] == true,
           local: latestLocal[id],
           mine:
@@ -574,8 +568,8 @@ class InboxController extends ChangeNotifier {
     String chatId,
     bool isGroup,
   ) async {
-    // Only plaintext (group) content can be cached without touching the
-    // Signal ratchet; direct messages are decrypted when the chat is opened.
+    // Messages are encrypted and are decrypted when the chat is opened. Only a
+    // group's deletions are applied here.
     if (!isGroup) return;
     try {
       final res = await _api.getChatHistory(chatId, isGroup: true);
@@ -606,8 +600,8 @@ class InboxController extends ChangeNotifier {
     }
   }
 
-  /// The rows of a group's history page that can be cached as they are: those
-  /// that are deleted or in plain text. Ones that have disappeared are left out.
+  /// The rows of a group's history page that can be cached as they are: the
+  /// deleted ones. Ones that have disappeared are left out.
   @visibleForTesting
   static List<Map<String, dynamic>> groupRowsToCache(
     String chatId,
@@ -618,13 +612,8 @@ class InboxController extends ChangeNotifier {
     for (final raw in page) {
       var message = Message.fromJson(Map<String, dynamic>.from(raw));
       if (message.isExpired(now)) continue;
-      if (message.isDeleted) {
-        message = message.copyWith(content: '');
-      } else {
-        final envelope = MessageEnvelope.tryParse(message.content);
-        if (envelope != null && !envelope.isPlaintext) continue;
-        message = message.copyWith(content: envelope?.body);
-      }
+      if (!message.isDeleted) continue;
+      message = message.copyWith(content: '');
       rows.add(message.copyWith(isRead: false).toRow(chatId));
     }
     return rows;

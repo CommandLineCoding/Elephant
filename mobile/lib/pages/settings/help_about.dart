@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 class HelpAboutPage extends StatelessWidget {
   const HelpAboutPage({super.key});
 
-  static const String appVersion = '1.1.2';
+  static const String appVersion = '1.1.3';
   static const String githubUrl =
       'https://github.com/commandlinecoding/elephant';
 
@@ -62,8 +62,8 @@ class HelpAboutPage extends StatelessWidget {
                   question: 'Who can read my messages?',
                   answer:
                       'Direct messages are end-to-end encrypted with the Signal Protocol: only you and the '
-                      'person you\'re talking to can read them. Group messages are end-to-end encrypted too, '
-                      'once everyone in the group has the latest Elephant. Until then the server can read them.',
+                      'person you\'re talking to can read them. Group messages are end-to-end encrypted too. '
+                      'If someone in a group has an older Elephant, messages can\'t be sent there until they update.',
                 ),
                 _Faq(
                   question: 'Can I use Elephant on more than one phone?',
