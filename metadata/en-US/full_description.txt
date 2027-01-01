@@ -4,25 +4,23 @@ Elephant is a privacy-first, open-source messenger. Direct messages are end-to-e
 <ul>
 <li>End-to-end encrypted one-to-one chats (Signal Protocol: X3DH and Double Ratchet)</li>
 <li>Safety numbers with QR codes to verify who you are talking to</li>
-<li>Voice and video calls with the people you chat with, group voice calls for up to four people, and a call history. Call setup is end-to-end encrypted, and calls ring even when the app is closed (through UnifiedPush)</li>
+<li>Voice and video calls, group voice calls for up to four people, and a call history. Call setup is end-to-end encrypted, and calls ring even when the app is closed (UnifiedPush)</li>
 <li>Group chats with admin and member roles, end-to-end encrypted once every member's app supports it</li>
-<li>Use one account on up to five phones: link a new phone by scanning its QR code from one that is signed in, and every phone gets every message and rings for calls</li>
+<li>One account on up to five phones, linked by scanning a QR code; every phone gets every message</li>
 <li>Real-time delivery with typing indicators, read receipts and online status (shared only with people you chat with)</li>
 <li>Notifications for new messages through UnifiedPush, without Google services. A notification can say who wrote, but never what was said</li>
 <li>Replies with quoted messages, forwarding, Markdown formatting, and editing your messages for 15 minutes after sending, with edits shown live</li>
 <li>Reactions, polls, pinned and starred messages, and @mentions in groups</li>
-<li>Share a contact or your location, and link previews made on the sender's phone, so the link's website never sees who read the message</li>
-<li>Delete a message for everyone, and delivered and read ticks</li>
+<li>Share a contact or your location, and link previews made on the sender's phone, so the website never sees who read it</li>
 <li>Pin, archive and mute chats, sort them into folders, and keep unsent drafts</li>
 <li>Disappearing messages, and message requests, so a stranger's first message waits for you to accept it and shows them nothing about you</li>
 <li>Two-step sign-in with an authenticator app, an app lock, a privacy screen, and a list of the devices you are signed in on</li>
 <li>Text status that lasts 24 hours, broadcast lists, group invite links, nicknames and chat wallpapers</li>
-<li>Back up your chats to an encrypted file, locked with a passphrase the app makes, and restore them on a new phone</li>
+<li>Encrypted backups, locked with a passphrase the app makes, to restore chats on a new phone</li>
 <li>Messages stored on your device in an encrypted database (SQLCipher)</li>
 <li>Messages written offline are queued and sent when you reconnect</li>
-<li>Find people by username, by scanning their QR code, or from their profile link</li>
-<li>Delete a chat just for you or for everyone, and block people from messaging you</li>
-<li>Sign in with a username and password, or optionally with Google or GitHub</li>
+<li>Find people by username, QR code or profile link</li>
+<li>Delete messages or chats for everyone, block people, and delivered and read ticks</li>
 <li>A calm, flat design in four themes: Frost, Aura, Onyx and Nebula, or follow your phone's light or dark mode</li>
 <li>Delete your account and its messages from the server at any time</li>
 </ul>
@@ -33,10 +31,19 @@ Elephant connects to the public server at elephant.commandlinecoding.in by defau
 <b>Good to know</b>
 <ul>
 <li>Group messages are end-to-end encrypted when every member's app supports it. Until then they are encrypted in transit (TLS) only. A server can require encryption for all groups.</li>
-<li>A phone you link sees messages from the moment it is linked, not older ones. You can move chats with the encrypted backup.</li>
+<li>A linked phone sees messages from when it was linked; the encrypted backup moves older ones.</li>
 <li>Google and GitHub sign-in are optional and open in your browser. A username and password account needs no third-party service.</li>
-<li>The camera is only used to scan QR codes and during video calls, and the microphone only during calls.</li>
 <li>No ads, analytics or trackers.</li>
+</ul>
+
+<b>Permissions</b>
+Each one is asked for only when the feature needs it.
+<ul>
+<li>Camera: QR codes and video calls. Microphone: calls only, in a foreground service so a call goes on in the background.</li>
+<li>Location: only when you share your location in a chat, through Android's own location service.</li>
+<li>Bluetooth: a call through a connected headset, asked for during a call.</li>
+<li>Notifications: messages and calls. Full-screen intent: an incoming call over the lock screen.</li>
+<li>Biometrics: the app lock, if you turn it on. Vibrate and wake lock: notifications and ringing.</li>
 </ul>
 
 Source code, server setup and issue tracker: https://github.com/CommandLineCoding/Elephant
