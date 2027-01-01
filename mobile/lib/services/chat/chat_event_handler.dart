@@ -170,6 +170,17 @@ class ChatEventHandler {
         await _handleDelivered(data);
         break;
 
+      case 'hello':
+        _ws.noteHello(data);
+        break;
+
+      // The server stored one of our messages: it is sent, and no longer
+      // needs to be kept for sending again.
+      case 'message_sent':
+        final id = data['message_id']?.toString() ?? '';
+        if (id.isNotEmpty) await activeChatController.markMessageAsSynced(id);
+        break;
+
       case 'group_deleted':
         await _handleGroupDeleted(data);
         break;

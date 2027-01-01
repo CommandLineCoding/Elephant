@@ -74,7 +74,11 @@ class ChatSyncService {
           );
         }
 
-        if (sent) {
+        if (sent && await _ws.confirmsSends()) {
+          // Kept until the server's message_sent arrives; if it never does,
+          // it is sent again after the next reconnect.
+          await Future.delayed(const Duration(milliseconds: 50));
+        } else if (sent) {
           await db.update(
             'messages',
             {'sync_status': 'synced'},

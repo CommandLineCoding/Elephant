@@ -972,7 +972,10 @@ class ActiveChatController extends ChangeNotifier {
         },
       );
 
-      if (_ws.emit(frame)) {
+      // A server that confirms what it stores says so with message_sent;
+      // until then the message stays queued, and is sent again after
+      // reconnecting if the connection had died without anyone noticing.
+      if (_ws.emit(frame) && !await _ws.confirmsSends()) {
         await markMessageAsSynced(clientMessageId);
       }
     } catch (e) {
