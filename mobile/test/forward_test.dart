@@ -5,8 +5,10 @@ import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/pages/chat/forward_page.dart';
+import 'package:mobile/services/group_encryption.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:provider/provider.dart';
+import 'support/ready_group.dart';
 
 /// Records what would be forwarded instead of sending it.
 class _Recorder extends ActiveChatController {
@@ -45,7 +47,8 @@ void main() {
   test('forwarding to the open group shows the message there', () async {
     final chat = ActiveChatController()
       ..currentChatUserId = 'g1'
-      ..isCurrentChatGroup = true;
+      ..isCurrentChatGroup = true
+      ..groupEncryption = testGroup();
     final failed = await chat.forward('hello crew', {'g1': true});
     expect(failed, isEmpty);
     expect(chat.activeChat.single.content, 'hello crew');
@@ -54,12 +57,22 @@ void main() {
   test(
     'a chat that can\'t be reached is reported, the rest still sent',
     () async {
-      final chat = ActiveChatController();
+      final chat = ActiveChatController()..groupEncryption = testGroup();
       // No encryption session can be set up for a direct chat in tests.
       final failed = await chat.forward('hi', {'g1': true, 'u-bob': false});
       expect(failed.keys, ['u-bob']);
     },
   );
+
+  test('nothing is sent to a group with someone on an older app', () async {
+    final chat = ActiveChatController()
+      ..currentChatUserId = 'g1'
+      ..isCurrentChatGroup = true
+      ..groupEncryption = testGroup(everyoneUpdated: false);
+    final failed = await chat.forward('hello crew', {'g1': true});
+    expect(failed, {'g1': GroupNeedsUpdate.message});
+    expect(chat.activeChat, isEmpty);
+  });
 
   testWidgets('the picker forwards to the chosen chats', (tester) async {
     final recorder = _Recorder();

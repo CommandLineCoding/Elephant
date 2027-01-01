@@ -555,7 +555,7 @@ class _GroupsTab extends StatelessWidget {
                 icon: Icons.groups_rounded,
                 title: 'No groups yet',
                 message:
-                    'Create a group to talk with several people at once. Group messages are end-to-end encrypted once everyone has the latest Elephant.',
+                    'Create a group to talk with several people at once. Group messages are end-to-end encrypted, and everyone needs a recent version of Elephant.',
                 actionLabel: 'Create a group',
                 onAction: () => Navigator.push(
                   context,

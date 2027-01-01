@@ -50,12 +50,10 @@ A member must not send a message with a key made before the membership last chan
 
 ## Every group is encrypted, and older apps
 
-Groups move to encryption in two steps, so nobody is cut off by an app that hasn't updated.
-
-1. **The app encrypts when it can.** A group's messages (and its edits, reactions, votes and pins) are encrypted with the sender's key (type `4`) when **every member's app supports it**. Until then they are sent as before (type `0`), so a member on an older app can still read and post. Each member's support is kept by the server (a `features` list with `group_e2ee`, sent with the app's prekeys on every start) and shown in the member list as `group_e2ee`.
+1. **The app only encrypts.** A group's messages (and its edits, reactions, votes and pins) are encrypted with the sender's key (type `4`), and only that type is shown. While a member's app lacks support, nothing can be sent in the group; that member updates or leaves. Each member's support is kept by the server (a `features` list with `group_e2ee`, sent with the app's prekeys on every start) and shown in the member list as `group_e2ee`.
 2. **The server can then require it** (`GROUP_E2EE_REQUIRED`, off by default). It refuses plaintext group messages and edits (`409`, `error_code: "update_required"`, "Update Elephant to keep chatting in groups"), refuses to add, let join by link or approve a member whose app doesn't support it (the same `409`), and gives a new member history only from when they joined. A group that still has a member on an older app can't post until that member updates or leaves, since the other apps only send plaintext to it and the server won't take it.
 
-- **Old history is not changed.** Messages sent before a group was encrypted stay plaintext, and the server can still read them. They are not re-encrypted. A new member can't read messages from before they joined.
+- **Old history is not changed.** Messages sent before a group was encrypted stay plaintext on the server, which can read them. The app doesn't show them when it loads them from the server; a phone that already has them keeps them. A new member can't read messages from before they joined.
 - **Turning it on** is a server setting, done once the apps people use support it. It stops older apps posting to groups, so it ships with a release of the app and a note in the release notes.
 
 ## What the app shows

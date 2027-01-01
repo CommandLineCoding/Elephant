@@ -87,14 +87,14 @@ void main() {
     expect(asked, isEmpty);
   });
 
-  test('plaintext group messages from before encryption still read', () async {
+  test('a plaintext group message is not shown', () async {
     expect(
       await SignalService().decodeIncoming(
         'alice',
         MessageEnvelope.plain('an old message'),
         groupId: g,
       ),
-      'an old message',
+      MessageEnvelope.locked(MessageEnvelope.notEncrypted),
     );
   });
 }

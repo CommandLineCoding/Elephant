@@ -42,17 +42,23 @@ void main() {
   });
 
   group('a group chat', () {
-    test('still reads plaintext from apps without group encryption', () async {
-      expect(await read(MessageEnvelope.plain('hello'), groupId: 'g'), 'hello');
-    });
+    for (final (name, content) in [
+      ('a plaintext envelope', MessageEnvelope.plain('forged')),
+      ('bare text', 'forged'),
+      ('a direct envelope', '{"type":2,"ciphertext":"forged"}'),
+    ]) {
+      test('does not show $name', () async {
+        expect(await read(content, groupId: 'g'), hidden);
+      });
+    }
 
-    test('still keeps the quoted text', () {
+    test('does not show the text the server quotes', () {
       final message = Message.fromJson({
         'id': 'm',
         'group_id': 'g',
-        'quoted_message': {'id': 'q', 'content': 'hello'},
+        'quoted_message': {'id': 'q', 'content': 'forged'},
       });
-      expect(message.quotedMessage!.content, 'hello');
+      expect(message.quotedMessage!.content, MessageEnvelope.hiddenQuote);
     });
   });
 }
