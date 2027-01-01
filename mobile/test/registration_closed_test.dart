@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
+import 'package:mobile/core/constants.dart';
 import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/auth/login_page.dart';
 import 'package:mobile/services/api_services.dart';
@@ -17,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeHealth implements HttpClientAdapter {
   Object? body;
   int status = 200;
+  int requests = 0;
   _FakeHealth(this.body);
 
   @override
@@ -25,6 +27,7 @@ class _FakeHealth implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    requests++;
     if (body == null) {
       throw DioException.connectionError(
         requestOptions: options,
@@ -135,6 +138,10 @@ void main() {
   });
 
   group('login page', () {
+    // A server the user chose; the built-in one is covered at the end.
+    setUp(() => Env.host = 'chat.example.org');
+    tearDown(() => Env.host = Env.defaultHost);
+
     Future<void> show(WidgetTester tester, AuthState auth) async {
       tester.view.devicePixelRatio = 3;
       tester.view.physicalSize = const Size(390, 844) * 3;
@@ -191,6 +198,23 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Register'), findsNothing);
       expect(find.text('Sign in'), findsWidgets);
+    });
+
+    testWidgets('asks the built-in server nothing until Register is chosen', (
+      tester,
+    ) async {
+      Env.host = Env.defaultHost;
+      final health = _FakeHealth(_health('closed'));
+      await show(tester, _authWith(health));
+      expect(health.requests, 0);
+      expect(find.text('Register'), findsOneWidget);
+
+      await tester.tap(find.text('Register'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(seconds: 1));
+      expect(health.requests, 1);
+      expect(find.text("This server isn't accepting new accounts."), findsOne);
+      expect(find.text('Register'), findsNothing);
     });
   });
 }

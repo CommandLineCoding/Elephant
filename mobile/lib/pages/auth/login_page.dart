@@ -32,9 +32,10 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void initState() {
     super.initState();
-    context.read<AuthState>()
-      ..refreshRegistrationStatus()
-      ..loadSignInHistory();
+    final auth = context.read<AuthState>()..loadSignInHistory();
+    // Nothing is sent to the built-in server before the user acts: it is
+    // asked about new accounts only when Register is chosen.
+    if (!Env.isDefaultServer) auth.refreshRegistrationStatus();
   }
 
   @override
@@ -52,7 +53,8 @@ class _LoginPageState extends State<LoginPage> {
     if (_isRegister == register) return;
     setState(() => _isRegister = register);
     _formKey.currentState?.reset();
-    context.read<AuthState>().clearError();
+    final auth = context.read<AuthState>()..clearError();
+    if (register) auth.refreshRegistrationStatus();
   }
 
   Future<void> _submit() async {
