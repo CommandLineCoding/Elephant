@@ -120,6 +120,13 @@ class AuthService {
     }
   }
 
+  /// Uses a token pair without saving it, while it isn't settled that this
+  /// phone will sign in with it. [saveTokens] keeps it; [logout] drops it.
+  void holdTokens(String accessToken, String refreshToken) {
+    _cachedAccessToken = accessToken;
+    _cachedRefreshToken = refreshToken;
+  }
+
   Future<void> saveTokens(String accessToken, String refreshToken) async {
     _cachedAccessToken = accessToken;
     _cachedRefreshToken = refreshToken;

@@ -186,6 +186,7 @@ func HandleOAuthRedirect(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   300,
 	}
 	http.SetCookie(w, cookie)
+	http.SetCookie(w, appStateCookie(r.URL.Query().Get("app_state")))
 
 	var urlStr string
 	switch provider {
@@ -201,6 +202,38 @@ func HandleOAuthRedirect(w http.ResponseWriter, r *http.Request) {
 	}
 
 	http.Redirect(w, r, urlStr, http.StatusTemporaryRedirect)
+}
+
+const appStateCookieName = "oauth_app_state"
+
+var appStatePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
+
+// appStateCookie keeps the app's one-time value while the person is at the
+// provider. Without a usable value, any earlier one is removed.
+func appStateCookie(value string) *http.Cookie {
+	cookie := &http.Cookie{
+		Name:     appStateCookieName,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   false,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	}
+	if appStatePattern.MatchString(value) {
+		cookie.Value = value
+		cookie.MaxAge = 300
+	}
+	return cookie
+}
+
+// handoffQuery is what the sign-in link carries back to the app: the tokens and,
+// when the app sent one, its one-time value.
+func handoffQuery(r *http.Request, accessToken, refreshToken string) string {
+	query := url.Values{"access_token": {accessToken}, "refresh_token": {refreshToken}}
+	if c, err := r.Cookie(appStateCookieName); err == nil && appStatePattern.MatchString(c.Value) {
+		query.Set("app_state", c.Value)
+	}
+	return query.Encode()
 }
 
 func HandleOAuthCallback(w http.ResponseWriter, r *http.Request) {
@@ -243,17 +276,10 @@ func HandleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	customSchemeURL := fmt.Sprintf(
-		"elephant://oauth-callback?access_token=%s&refresh_token=%s",
-		url.QueryEscape(tokens.AccessToken),
-		url.QueryEscape(tokens.RefreshToken),
-	)
-
-	intentURL := fmt.Sprintf(
-		"intent://oauth-callback?access_token=%s&refresh_token=%s#Intent;scheme=elephant;package=in.commandlinecoding.elephant;end;",
-		url.QueryEscape(tokens.AccessToken),
-		url.QueryEscape(tokens.RefreshToken),
-	)
+	query := handoffQuery(r, tokens.AccessToken, tokens.RefreshToken)
+	customSchemeURL := "elephant://oauth-callback?" + query
+	intentURL := "intent://oauth-callback?" + query +
+		"#Intent;scheme=elephant;package=in.commandlinecoding.elephant;end;"
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)

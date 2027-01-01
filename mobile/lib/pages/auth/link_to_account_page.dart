@@ -35,7 +35,17 @@ class _LinkToAccountPageState extends State<LinkToAccountPage> {
     super.initState();
     _linking = widget.controller ?? _real();
     _linking.addListener(_changed);
-    _linking.start();
+    _begin();
+  }
+
+  Future<void> _begin() async {
+    // Linking erases what is on this phone, so ask first.
+    if (widget.controller == null &&
+        !await context.read<AuthState>().confirmReplacing(null)) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    if (mounted) _linking.start();
   }
 
   LinkingController _real() {
