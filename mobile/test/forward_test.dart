@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/pages/chat/forward_page.dart';
 import 'package:mobile/services/group_encryption.dart';
@@ -101,6 +102,7 @@ void main() {
           ChangeNotifierProvider<ActiveChatController>.value(value: recorder),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: const ForwardPage(text: 'see you at 8'),
         ),

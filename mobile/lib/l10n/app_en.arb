@@ -5,6 +5,10 @@
   "@actionBack": {
     "description": "Button that goes back to the previous screen or step."
   },
+  "actionCancel": "Cancel",
+  "@actionCancel": {
+    "description": "Button that closes a dialog without doing anything."
+  },
   "actionDelete": "Delete",
   "@actionDelete": {
     "description": "Button that confirms deleting something."
@@ -16,6 +20,10 @@
   "actionMore": "More",
   "@actionMore": {
     "description": "Tooltip of a menu button with more actions."
+  },
+  "actionSend": "Send",
+  "@actionSend": {
+    "description": "Button that sends what was written."
   },
   "actionTryAgain": "Try again",
   "@actionTryAgain": {
@@ -186,6 +194,47 @@
     "description": "Shown when linking failed and there is no more specific reason."
   },
 
+  "blockTitle": "Block {name}?",
+  "@blockTitle": {
+    "description": "Title of the dialog that confirms blocking someone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "blockMessage": "They won't be told. Their messages, typing and read receipts won't reach you, and neither of you will see when the other is online. Group chats you share aren't affected.",
+  "@blockMessage": {
+    "description": "Body of the dialog that confirms blocking someone."
+  },
+  "blockConfirm": "Block",
+  "@blockConfirm": {
+    "description": "Button that confirms blocking someone."
+  },
+  "blockDone": "{name} is blocked",
+  "@blockDone": {
+    "description": "Shown after blocking someone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "blockUndone": "{name} is unblocked",
+  "@blockUndone": {
+    "description": "Shown after unblocking someone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "blockBanner": "You blocked {name}.",
+  "@blockBanner": {
+    "description": "Shown instead of the message box in a chat with someone you blocked.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "blockUnblock": "Unblock",
+  "@blockUnblock": {
+    "description": "Button next to blockBanner that unblocks the person."
+  },
+
   "broadcastListsTitle": "Broadcast lists",
   "@broadcastListsTitle": {
     "description": "Title of the broadcast lists screen and of its row in the chat list."
@@ -284,6 +333,186 @@
     }
   },
 
+  "contactPickerTitle": "Share a contact",
+  "@contactPickerTitle": {
+    "description": "Title of the screen that picks a person to share in a chat."
+  },
+  "contactPickerSearchHint": "Search your chats",
+  "@contactPickerSearchHint": {
+    "description": "Hint of the search field on the screen that picks a person to share."
+  },
+  "contactPickerEmptyTitle": "No one to share",
+  "@contactPickerEmptyTitle": {
+    "description": "Title shown when there is no person to share, or the search finds none."
+  },
+  "contactPickerEmptyMessage": "You can share people you have a chat with.",
+  "@contactPickerEmptyMessage": {
+    "description": "Explains who can be shared, shown when there is no one."
+  },
+
+  "deleteChatTitle": "Delete chat with {name}?",
+  "@deleteChatTitle": {
+    "description": "Heading of the sheet that asks how to delete a direct chat.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "deleteChatExplanation": "Delete for me removes the chat from your account and this phone. Delete for everyone also deletes the messages you sent, for {name} too. Their own messages stay with them.",
+  "@deleteChatExplanation": {
+    "description": "Explains the two choices when deleting a direct chat. Delete for me and Delete for everyone are the buttons deleteForMe and deleteForEveryone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the other person."}
+    }
+  },
+  "deleteChatGroupTitle": "Clear {name}?",
+  "@deleteChatGroupTitle": {
+    "description": "Heading of the sheet that asks to clear a group's messages.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the group."}
+    }
+  },
+  "deleteChatGroupExplanation": "Clears this group's messages from your account and this phone. You stay in the group, and new messages still arrive.",
+  "@deleteChatGroupExplanation": {
+    "description": "Explains what clearing a group's messages does."
+  },
+  "deleteChatClearForMe": "Clear chat for me",
+  "@deleteChatClearForMe": {
+    "description": "Button that clears a group's messages for you only."
+  },
+  "deleteForMe": "Delete for me",
+  "@deleteForMe": {
+    "description": "Button that deletes a chat for you only."
+  },
+  "deleteForEveryone": "Delete for everyone",
+  "@deleteForEveryone": {
+    "description": "Button that deletes a chat, and the messages you sent for the other person too."
+  },
+  "deleteChatDone": "Chat deleted",
+  "@deleteChatDone": {
+    "description": "Shown after deleting or clearing a chat for you only."
+  },
+  "deleteChatDoneForEveryone": "Chat deleted, and your messages removed for {name}",
+  "@deleteChatDoneForEveryone": {
+    "description": "Shown after deleting a direct chat for everyone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the other person."}
+    }
+  },
+  "deleteGroupTitle": "Delete {name}?",
+  "@deleteGroupTitle": {
+    "description": "Title of the dialog that confirms deleting a group for every member.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the group."}
+    }
+  },
+  "deleteGroupMessage": "This deletes the group and all its messages for every member. It can't be undone.",
+  "@deleteGroupMessage": {
+    "description": "Body of the dialog that confirms deleting a group."
+  },
+  "deleteGroupConfirm": "Delete group",
+  "@deleteGroupConfirm": {
+    "description": "Button that confirms deleting a group."
+  },
+  "deleteGroupDone": "Group deleted",
+  "@deleteGroupDone": {
+    "description": "Shown after deleting a group."
+  },
+
+  "forwardTitle": "Forward to",
+  "@forwardTitle": {
+    "description": "Title of the screen that picks the chats to forward a message to."
+  },
+  "forwardSearchHint": "Search chats",
+  "@forwardSearchHint": {
+    "description": "Hint of the search field on the forward screen."
+  },
+  "forwardEmptyTitle": "No chats to forward to",
+  "@forwardEmptyTitle": {
+    "description": "Title shown when there are no chats to forward to, or the search finds none."
+  },
+  "forwardEmptyMessage": "Start a chat first, then forward to it.",
+  "@forwardEmptyMessage": {
+    "description": "Shown under forwardEmptyTitle."
+  },
+  "forwardGroup": "Group",
+  "@forwardGroup": {
+    "description": "Under the name of a group in the list of chats, where a person has their username."
+  },
+  "forwardChooseChats": "Choose chats",
+  "@forwardChooseChats": {
+    "description": "The send button of the forward screen while no chat is chosen."
+  },
+  "forwardSendTo": "Send to {count}",
+  "@forwardSendTo": {
+    "description": "The send button of the forward screen once chats are chosen.",
+    "placeholders": {
+      "count": {"type": "int", "description": "How many chats are chosen."}
+    }
+  },
+  "forwardDone": "Forwarded",
+  "@forwardDone": {
+    "description": "Shown after forwarding a message to a single chat."
+  },
+  "forwardDoneCount": "{count, plural, one{Forwarded to {count} chat} other{Forwarded to {count} chats}}",
+  "@forwardDoneCount": {
+    "description": "Shown after forwarding a message to several chats. For a single one, forwardDone is shown.",
+    "placeholders": {
+      "count": {"type": "int", "description": "How many chats it was forwarded to."}
+    }
+  },
+  "forwardFailed": "Couldn't forward to {names}: {error}",
+  "@forwardFailed": {
+    "description": "Shown when a message was not forwarded to some chats.",
+    "placeholders": {
+      "names": {"type": "String", "description": "Names of the chats, separated by commas."},
+      "error": {"type": "String", "description": "Why it failed."}
+    }
+  },
+
+  "joinGroupTitle": "Group invitation",
+  "@joinGroupTitle": {
+    "description": "Title of the screen a group invite link opens."
+  },
+  "joinGroupOpenFailed": "Couldn't open this invite link.",
+  "@joinGroupOpenFailed": {
+    "description": "Shown when the invite can't be loaded and there is no more specific reason."
+  },
+  "joinGroupFailed": "Couldn't join.",
+  "@joinGroupFailed": {
+    "description": "Shown when joining a group failed and there is no more specific reason."
+  },
+  "joinGroupBadLinkTitle": "This link doesn't work",
+  "@joinGroupBadLinkTitle": {
+    "description": "Title shown when the invite can't be loaded."
+  },
+  "joinGroupMembers": "{count, plural, one{{count} member} other{{count} members}}",
+  "@joinGroupMembers": {
+    "description": "Under the group's name on the invite screen.",
+    "placeholders": {
+      "count": {"type": "int", "description": "How many people are in the group."}
+    }
+  },
+  "joinGroupOpen": "Open group",
+  "@joinGroupOpen": {
+    "description": "Button shown instead of Join group when you are in the group already."
+  },
+  "joinGroupRequestSent": "Your request was sent. An admin will let you in.",
+  "@joinGroupRequestSent": {
+    "description": "Shown after asking to join a group whose admins approve new members, and when opening the link again while the request waits."
+  },
+  "joinGroupRequest": "Request to join",
+  "@joinGroupRequest": {
+    "description": "Button that asks to join a group whose admins approve new members."
+  },
+  "joinGroupJoin": "Join group",
+  "@joinGroupJoin": {
+    "description": "Button that joins the group."
+  },
+  "joinGroupNeedsApproval": "An admin has to let you in.",
+  "@joinGroupNeedsApproval": {
+    "description": "Under the Request to join button."
+  },
+
   "languageTitle": "Language",
   "@languageTitle": {
     "description": "Name of the setting that picks the language the app is shown in, and title of its dialog."
@@ -291,5 +520,138 @@
   "languageFollowPhone": "Use the phone's language",
   "@languageFollowPhone": {
     "description": "Choice in the language setting that makes the app follow the phone's language instead of a language picked here."
+  },
+
+  "pollNewTitle": "New poll",
+  "@pollNewTitle": {
+    "description": "Title of the screen that writes a poll."
+  },
+  "pollQuestion": "Question",
+  "@pollQuestion": {
+    "description": "Heading above the question of a new poll."
+  },
+  "pollQuestionHint": "Ask a question",
+  "@pollQuestionHint": {
+    "description": "Hint of the question field of a new poll."
+  },
+  "pollOptions": "Options",
+  "@pollOptions": {
+    "description": "Heading above the options of a new poll."
+  },
+  "pollOptionHint": "Option {number}",
+  "@pollOptionHint": {
+    "description": "Hint of an option field of a new poll.",
+    "placeholders": {
+      "number": {"type": "int", "description": "Place of the option in the list, from 1."}
+    }
+  },
+  "pollRemoveOption": "Remove option {number}",
+  "@pollRemoveOption": {
+    "description": "Tooltip of the button that removes an option of a new poll.",
+    "placeholders": {
+      "number": {"type": "int", "description": "Place of the option in the list, from 1."}
+    }
+  },
+  "pollAddOption": "Add option",
+  "@pollAddOption": {
+    "description": "Button that adds an option to a new poll."
+  },
+  "pollAllowMultiple": "Allow multiple answers",
+  "@pollAllowMultiple": {
+    "description": "Switch that lets people choose more than one option of the poll."
+  },
+
+  "reportTitle": "Report {name}",
+  "@reportTitle": {
+    "description": "Title of the dialog that reports someone.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "reportExplanation": "This goes to the person who runs this server. Messages are end-to-end encrypted, so they can't read the chat unless you send them some. {name} isn't told.",
+  "@reportExplanation": {
+    "description": "Explains where a report goes, at the top of the report dialog.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "reportNoteHint": "Add a note (optional)",
+  "@reportNoteHint": {
+    "description": "Hint of the note field of the report dialog."
+  },
+  "reportIncludeMessages": "Include the last few messages",
+  "@reportIncludeMessages": {
+    "description": "Checkbox that attaches messages of the chat to the report."
+  },
+  "reportIncludeMessagesHelp": "These messages will be sent to the server admin as plain text.",
+  "@reportIncludeMessagesHelp": {
+    "description": "Under the checkbox that attaches messages to the report. Plain text means not encrypted."
+  },
+  "reportAlsoBlock": "Also block {name}",
+  "@reportAlsoBlock": {
+    "description": "Checkbox that blocks the person as well as reporting them.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "reportSend": "Send report",
+  "@reportSend": {
+    "description": "Button that sends the report."
+  },
+  "reportFailed": "Couldn't send the report.",
+  "@reportFailed": {
+    "description": "Shown when a report was not sent and there is no more specific reason."
+  },
+  "reportSent": "Report sent. Thank you.",
+  "@reportSent": {
+    "description": "Shown after sending a report."
+  },
+  "reportSentAndBlocked": "Report sent. {name} is blocked.",
+  "@reportSentAndBlocked": {
+    "description": "Shown after reporting someone and blocking them.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."}
+    }
+  },
+  "reportSentNotBlocked": "Report sent, but {name} wasn't blocked: {error}",
+  "@reportSentNotBlocked": {
+    "description": "Shown when the report was sent but blocking the person failed.",
+    "placeholders": {
+      "name": {"type": "String", "description": "Name of the person."},
+      "error": {"type": "String", "description": "Why blocking failed."}
+    }
+  },
+
+  "starredTitle": "Starred messages",
+  "@starredTitle": {
+    "description": "Title of the screen that lists the starred messages."
+  },
+  "starredEmptyTitle": "No starred messages",
+  "@starredEmptyTitle": {
+    "description": "Title shown when there are no starred messages."
+  },
+  "starredEmptyMessage": "Long-press a message and choose Star to keep it here. Only you can see them.",
+  "@starredEmptyMessage": {
+    "description": "Explains how to star a message, shown when there are none."
+  },
+  "starredYou": "You",
+  "@starredYou": {
+    "description": "Who sent a starred message, when it was you. Also used as the sender in starredSenderInChat."
+  },
+  "starredSenderInChat": "{sender} in {chat}",
+  "@starredSenderInChat": {
+    "description": "Who sent a starred message and in which group, in the list of starred messages from every chat.",
+    "placeholders": {
+      "sender": {"type": "String", "description": "Name of the sender, or starredYou."},
+      "chat": {"type": "String", "description": "Name of the group."}
+    }
+  },
+  "starredUnnamedChat": "Chat",
+  "@starredUnnamedChat": {
+    "description": "Stands in for a chat that has no name."
+  },
+  "starredRemove": "Remove star",
+  "@starredRemove": {
+    "description": "Tooltip of the button that takes the star off a message."
   }
 }

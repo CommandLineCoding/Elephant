@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/ui/feedback.dart';
 import 'package:provider/provider.dart';
@@ -17,11 +18,8 @@ Future<bool> confirmAndDeleteChat(
   required bool isGroup,
 }) async {
   final explanation = isGroup
-      ? 'Clears this group\'s messages from your account and this phone. You '
-            'stay in the group, and new messages still arrive.'
-      : 'Delete for me removes the chat from your account and this phone. '
-            'Delete for everyone also deletes the messages you sent, for '
-            '$title too. Their own messages stay with them.';
+      ? context.l10n.deleteChatGroupExplanation
+      : context.l10n.deleteChatExplanation(title);
 
   final how = await showActionSheet<ChatDeletion>(
     context,
@@ -31,7 +29,9 @@ Future<bool> confirmAndDeleteChat(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isGroup ? 'Clear $title?' : 'Delete chat with $title?',
+            isGroup
+                ? context.l10n.deleteChatGroupTitle(title)
+                : context.l10n.deleteChatTitle(title),
             style: context.text.titleMedium,
           ),
           const SizedBox(height: Insets.xs),
@@ -42,14 +42,16 @@ Future<bool> confirmAndDeleteChat(
     actions: [
       SheetAction(
         icon: Icons.delete_outline_rounded,
-        label: isGroup ? 'Clear chat for me' : 'Delete for me',
+        label: isGroup
+            ? context.l10n.deleteChatClearForMe
+            : context.l10n.deleteForMe,
         value: ChatDeletion.forMe,
         destructive: true,
       ),
       if (!isGroup)
-        const SheetAction(
+        SheetAction(
           icon: Icons.delete_forever_outlined,
-          label: 'Delete for everyone',
+          label: context.l10n.deleteForEveryone,
           value: ChatDeletion.forEveryone,
           destructive: true,
         ),
@@ -67,8 +69,8 @@ Future<bool> confirmAndDeleteChat(
     context,
     error ??
         (how == ChatDeletion.forEveryone
-            ? 'Chat deleted, and your messages removed for $title'
-            : 'Chat deleted'),
+            ? context.l10n.deleteChatDoneForEveryone(title)
+            : context.l10n.deleteChatDone),
     isError: error != null,
   );
   return error == null;
@@ -83,11 +85,9 @@ Future<bool> confirmAndDeleteGroup(
 }) async {
   final confirmed = await confirmAction(
     context,
-    title: 'Delete $name?',
-    message:
-        'This deletes the group and all its messages for every member. It '
-        'can\'t be undone.',
-    confirmLabel: 'Delete group',
+    title: context.l10n.deleteGroupTitle(name),
+    message: context.l10n.deleteGroupMessage,
+    confirmLabel: context.l10n.deleteGroupConfirm,
     destructive: true,
   );
   if (!confirmed || !context.mounted) return false;
@@ -97,7 +97,11 @@ Future<bool> confirmAndDeleteGroup(
     how: ChatDeletion.wholeGroup,
   );
   if (context.mounted) {
-    showSnack(context, error ?? 'Group deleted', isError: error != null);
+    showSnack(
+      context,
+      error ?? context.l10n.deleteGroupDone,
+      isError: error != null,
+    );
   }
   return error == null;
 }

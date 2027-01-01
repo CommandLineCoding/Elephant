@@ -7,6 +7,7 @@ import 'package:mobile/controllers/chat/chat_connection_controller.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
 import 'package:mobile/controllers/chat/group_details_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/chat/block_user.dart';
 import 'package:mobile/pages/chat/chat_page.dart';
 import 'package:mobile/pages/settings/blocked_users.dart';
@@ -83,6 +84,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: AppThemes.getTheme(ThemeType.frost),
           home: ChatPage(
             chatUserId: bob.id,
@@ -112,6 +114,7 @@ void main() {
   });
 
   Widget blockedPage() => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     theme: AppThemes.getTheme(ThemeType.frost),
     home: const BlockedUsersPage(),
   );

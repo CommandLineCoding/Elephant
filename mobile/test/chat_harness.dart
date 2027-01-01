@@ -7,6 +7,7 @@ import 'package:mobile/controllers/chat/chat_connection_controller.dart';
 import 'package:mobile/controllers/chat/chat_search_controller.dart';
 import 'package:mobile/controllers/chat/group_details_controller.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/group.dart';
 import 'package:mobile/models/message.dart';
 import 'package:mobile/models/user.dart';
@@ -238,6 +239,7 @@ Future<TestChat> showTestChat(
         ),
       ],
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: AppThemes.getTheme(ThemeType.frost),
         home: page,
       ),

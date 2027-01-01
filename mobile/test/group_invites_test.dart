@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/group_details_controller.dart';
 import 'package:mobile/core/invite_links.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/chat/join_group_page.dart';
 import 'package:mobile/services/group_invites.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -102,7 +103,11 @@ Widget app(Widget home) => MultiProvider(
     ChangeNotifierProvider(create: (_) => ThemeProvider()),
     ChangeNotifierProvider(create: (_) => GroupDetailsController()),
   ],
-  child: MaterialApp(theme: AppThemes.getTheme(ThemeType.frost), home: home),
+  child: MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    theme: AppThemes.getTheme(ThemeType.frost),
+    home: home,
+  ),
 );
 
 void main() {

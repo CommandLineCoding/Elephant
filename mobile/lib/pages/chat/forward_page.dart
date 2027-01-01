@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/core/message_summary.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/services/ws_service.dart';
 import 'package:mobile/themes/app_themes.dart';
@@ -63,7 +64,12 @@ class _ForwardPageState extends State<ForwardPage> {
 
     final sent = targets.length - failed.length;
     if (failed.isEmpty) {
-      showSnack(context, sent == 1 ? 'Forwarded' : 'Forwarded to $sent chats');
+      showSnack(
+        context,
+        sent == 1
+            ? context.l10n.forwardDone
+            : context.l10n.forwardDoneCount(sent),
+      );
       Navigator.pop(context);
       return;
     }
@@ -77,7 +83,7 @@ class _ForwardPageState extends State<ForwardPage> {
     });
     showSnack(
       context,
-      "Couldn't forward to $names: ${failed.values.first}",
+      context.l10n.forwardFailed(names, failed.values.first),
       isError: true,
     );
   }
@@ -97,7 +103,7 @@ class _ForwardPageState extends State<ForwardPage> {
               .toList();
 
     return Scaffold(
-      appBar: const ElephantAppBar(title: Text('Forward to')),
+      appBar: ElephantAppBar(title: Text(context.l10n.forwardTitle)),
       body: ScreenBackground(
         child: Column(
           children: [
@@ -110,16 +116,16 @@ class _ForwardPageState extends State<ForwardPage> {
               ),
               child: SearchField(
                 controller: _search,
-                hint: 'Search chats',
+                hint: context.l10n.forwardSearchHint,
                 onChanged: (v) => setState(() => _query = v.trim()),
               ),
             ),
             Expanded(
               child: chats.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       icon: Icons.forum_outlined,
-                      title: 'No chats to forward to',
-                      message: 'Start a chat first, then forward to it.',
+                      title: context.l10n.forwardEmptyTitle,
+                      message: context.l10n.forwardEmptyMessage,
                     )
                   : ListView.builder(
                       itemCount: chats.length,
@@ -143,7 +149,9 @@ class _ForwardPageState extends State<ForwardPage> {
                           ),
                           title: Text(_titleOf(item)),
                           subtitle: Text(
-                            item.isGroup ? 'Group' : '@${item.username ?? ''}',
+                            item.isGroup
+                                ? context.l10n.forwardGroup
+                                : '@${item.username ?? ''}',
                           ),
                         );
                       },
@@ -155,8 +163,8 @@ class _ForwardPageState extends State<ForwardPage> {
                 padding: const EdgeInsets.all(Insets.page),
                 child: PrimaryButton(
                   label: _selected.isEmpty
-                      ? 'Choose chats'
-                      : 'Send to ${_selected.length}',
+                      ? context.l10n.forwardChooseChats
+                      : context.l10n.forwardSendTo(_selected.length),
                   isLoading: _sending,
                   onPressed: _selected.isEmpty ? null : () => _send(chats),
                 ),

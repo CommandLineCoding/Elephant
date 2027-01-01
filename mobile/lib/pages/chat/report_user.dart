@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/blocked_users.dart';
 import 'package:mobile/services/reports.dart';
@@ -52,7 +53,7 @@ Future<bool> reportUser(
     if (context.mounted) {
       showSnack(
         context,
-        ApiService.errorMessage(e, fallback: 'Couldn\'t send the report.'),
+        ApiService.errorMessage(e, fallback: context.l10n.reportFailed),
         isError: true,
       );
     }
@@ -67,10 +68,10 @@ Future<bool> reportUser(
     showSnack(
       context,
       blockError != null
-          ? 'Report sent, but ${user.displayName} wasn\'t blocked: $blockError'
+          ? context.l10n.reportSentNotBlocked(user.displayName, blockError)
           : choice.alsoBlock
-          ? 'Report sent. ${user.displayName} is blocked.'
-          : 'Report sent. Thank you.',
+          ? context.l10n.reportSentAndBlocked(user.displayName)
+          : context.l10n.reportSent,
       isError: blockError != null,
     );
   }
@@ -112,16 +113,14 @@ class _ReportDialogState extends State<ReportDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Report ${widget.displayName}'),
+      title: Text(context.l10n.reportTitle(widget.displayName)),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'This goes to the person who runs this server. Messages are end-to-end '
-            'encrypted, so they can\'t read the chat unless you send them some. '
-            '${widget.displayName} isn\'t told.',
+            context.l10n.reportExplanation(widget.displayName),
             style: context.text.bodyMedium,
           ),
           const SizedBox(height: Insets.md),
@@ -145,9 +144,7 @@ class _ReportDialogState extends State<ReportDialog> {
             maxLength: ReportLimits.note,
             maxLines: 3,
             minLines: 1,
-            decoration: const InputDecoration(
-              hintText: 'Add a note (optional)',
-            ),
+            decoration: InputDecoration(hintText: context.l10n.reportNoteHint),
           ),
           if (widget.canAttach)
             CheckboxListTile(
@@ -155,10 +152,8 @@ class _ReportDialogState extends State<ReportDialog> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _attach,
               onChanged: (v) => setState(() => _attach = v ?? false),
-              title: const Text('Include the last few messages'),
-              subtitle: const Text(
-                'These messages will be sent to the server admin as plain text.',
-              ),
+              title: Text(context.l10n.reportIncludeMessages),
+              subtitle: Text(context.l10n.reportIncludeMessagesHelp),
             ),
           if (widget.canBlock)
             CheckboxListTile(
@@ -166,7 +161,7 @@ class _ReportDialogState extends State<ReportDialog> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _block,
               onChanged: (v) => setState(() => _block = v ?? false),
-              title: Text('Also block ${widget.displayName}'),
+              title: Text(context.l10n.reportAlsoBlock(widget.displayName)),
             ),
         ],
       ),
@@ -174,7 +169,7 @@ class _ReportDialogState extends State<ReportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.actionCancel),
         ),
         FilledButton(
           onPressed: _reason == null
@@ -188,7 +183,7 @@ class _ReportDialogState extends State<ReportDialog> {
                     alsoBlock: _block,
                   ),
                 ),
-          child: const Text('Send report'),
+          child: Text(context.l10n.reportSend),
         ),
       ],
     );

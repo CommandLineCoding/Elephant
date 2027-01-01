@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/chat/chat_page.dart';
 import 'package:mobile/services/api_services.dart';
 import 'package:mobile/services/group_invites.dart';
@@ -68,7 +69,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
         setState(() {
           _error = ApiService.errorMessage(
             e,
-            fallback: 'Couldn\'t open this invite link.',
+            fallback: context.l10n.joinGroupOpenFailed,
           );
         });
       }
@@ -94,7 +95,10 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = ApiService.errorMessage(e, fallback: 'Couldn\'t join.');
+        _error = ApiService.errorMessage(
+          e,
+          fallback: context.l10n.joinGroupFailed,
+        );
       });
     }
   }
@@ -105,7 +109,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const ElephantAppBar(title: Text('Group invitation')),
+      appBar: ElephantAppBar(title: Text(context.l10n.joinGroupTitle)),
       body: ScreenBackground(child: _body(context)),
     );
   }
@@ -116,9 +120,9 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
       if (_error != null) {
         return EmptyState(
           icon: Icons.link_off_rounded,
-          title: 'This link doesn\'t work',
+          title: context.l10n.joinGroupBadLinkTitle,
           message: _error!,
-          actionLabel: 'Try again',
+          actionLabel: context.l10n.actionTryAgain,
           onAction: _load,
         );
       }
@@ -146,7 +150,7 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
             ),
             const SizedBox(height: Insets.xs),
             Text(
-              '${preview.memberCount} ${preview.memberCount == 1 ? 'member' : 'members'}',
+              context.l10n.joinGroupMembers(preview.memberCount),
               style: context.text.bodyMedium?.copyWith(
                 color: context.colors.onSurfaceVariant,
               ),
@@ -155,11 +159,11 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
             if (preview.alreadyMember)
               FilledButton(
                 onPressed: () => _open(preview, preview.groupId),
-                child: const Text('Open group'),
+                child: Text(context.l10n.joinGroupOpen),
               )
             else if (waiting)
               Text(
-                'Your request was sent. An admin will let you in.',
+                context.l10n.joinGroupRequestSent,
                 textAlign: TextAlign.center,
                 style: context.text.bodyMedium,
               )
@@ -167,14 +171,16 @@ class _JoinGroupPageState extends State<JoinGroupPage> {
               FilledButton(
                 onPressed: _busy ? null : _join,
                 child: Text(
-                  preview.requireApproval ? 'Request to join' : 'Join group',
+                  preview.requireApproval
+                      ? context.l10n.joinGroupRequest
+                      : context.l10n.joinGroupJoin,
                 ),
               ),
               if (preview.requireApproval)
                 Padding(
                   padding: const EdgeInsets.only(top: Insets.md),
                   child: Text(
-                    'An admin has to let you in.',
+                    context.l10n.joinGroupNeedsApproval,
                     style: context.text.bodySmall?.copyWith(
                       color: context.colors.onSurfaceVariant,
                     ),

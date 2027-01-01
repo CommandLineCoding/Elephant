@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/auth_state.dart';
 import 'package:mobile/controllers/call/call_controller.dart';
 import 'package:mobile/controllers/call/group_call_controller.dart';
+import 'package:mobile/l10n/l10n.dart';
 import 'package:mobile/pages/call/group_call_page.dart';
 import 'package:mobile/controllers/chat/active_chat_controller.dart';
 import 'package:mobile/controllers/chat/chat_connection_controller.dart';
@@ -55,6 +56,7 @@ void main() {
   });
 
   Widget callScreen(CallController call) => MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
     theme: AppThemes.getTheme(ThemeType.nebula),
     home: Builder(
       builder: (context) => Scaffold(
@@ -183,6 +185,7 @@ void main() {
             ),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             theme: AppThemes.getTheme(ThemeType.frost),
             home: ChatPage(
               chatUserId: 'u-bob',
