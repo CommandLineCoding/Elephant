@@ -180,6 +180,9 @@ class Message {
   }
 
   factory Message.fromJson(Map<String, dynamic> json) {
+    // In a direct chat the server only has ciphertext to quote, so its quoted
+    // text isn't shown. The chat fills it in from the message on this phone.
+    final direct = _nonEmpty(json['group_id']) == null;
     return Message(
       id:
           json['client_message_id']?.toString() ??
@@ -200,7 +203,7 @@ class Message {
       quotedMessage: json['quoted_message'] is Map
           ? QuotedMessage.fromJson(
               Map<String, dynamic>.from(json['quoted_message']),
-            )
+            ).copyWith(content: direct ? MessageEnvelope.hiddenQuote : null)
           : null,
       syncStatus: json['sync_status']?.toString() ?? 'synced',
       editedAt: _parseDate(json['edited_at']),

@@ -13,6 +13,8 @@ import 'package:mobile/models/message.dart';
 import 'package:mobile/services/chat/chat_event_handler.dart';
 import 'package:mobile/services/ws_service.dart';
 
+import 'support/direct_message.dart';
+
 Message message(String id, String content, {String sender = 'bob'}) => Message(
   id: id,
   senderId: sender,
@@ -28,6 +30,8 @@ String hiddenLine(String tag, Map<String, dynamic> json) {
 }
 
 void main() {
+  readDirectMessages();
+
   group('the payload format', () {
     test('round-trips a payload and its readable text', () {
       final content = MessagePayload.encode('reaction', {
@@ -248,7 +252,7 @@ void main() {
       'receiver_id': 'me',
       'message_id': id,
       'timestamp': DateTime(2026, 6).toIso8601String(),
-      'content': MessageEnvelope.plain(content),
+      'content': directMessage(content),
     };
 
     ({ActiveChatController chat, InboxController inbox, ChatEventHandler h})

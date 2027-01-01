@@ -41,7 +41,7 @@ body:
     attributes:
       label: App version
       description: You → Help & about shows it.
-      placeholder: "1.1.1"
+      placeholder: "1.1.2"
   - type: input
     id: device
     attributes:

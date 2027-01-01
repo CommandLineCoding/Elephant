@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/controllers/chat/inbox_controller.dart';
 import 'package:mobile/core/constants.dart';
-import 'package:mobile/core/message_envelope.dart';
 import 'package:mobile/core/message_payload.dart';
 import 'package:mobile/models/inbox_item.dart';
 import 'package:mobile/models/message.dart';
@@ -11,6 +10,8 @@ import 'package:mobile/services/signal_service.dart';
 import 'package:mobile/services/ws_service.dart';
 
 import 'chat_harness.dart';
+
+import 'support/direct_message.dart';
 
 List<Map<String, Object>> copiesFor(
   Map<String, List<int>> devices,
@@ -22,6 +23,8 @@ List<Map<String, Object>> copiesFor(
 ];
 
 void main() {
+  readDirectMessages();
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(mockPlatformChannels);
 
@@ -310,7 +313,7 @@ void main() {
       'sender_id': sender,
       'receiver_id': receiver,
       'timestamp': DateTime(2026).toIso8601String(),
-      'content': MessageEnvelope.plain('hello'),
+      'content': directMessage('hello'),
       if (sync) 'sync': true,
     };
 
