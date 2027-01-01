@@ -98,6 +98,16 @@ func (r *E2EERepository) SaveDeviceKeys(ctx context.Context, uid string, req mod
 		}
 	}
 
+	// A new identity key (the app was reinstalled or its data cleared) makes the
+	// device's old one-time prekeys useless: a session started with one of them
+	// can't be read by the new install. They are dropped before the new ones are
+	// stored, so nobody is handed a stale one.
+	if known && existingKey != req.IdentityKey {
+		if _, err = tx.Exec(ctx, `DELETE FROM one_time_prekeys WHERE user_id = $1::uuid AND device_id = $2`, uid, req.DeviceID); err != nil {
+			return err
+		}
+	}
+
 	if len(req.OneTimePrekeys) > 0 {
 		otpQuery := `INSERT INTO one_time_prekeys (user_id, device_id, key_id, key_content) VALUES ($1::uuid, $2, $3, $4);`
 		for _, k := range req.OneTimePrekeys {
