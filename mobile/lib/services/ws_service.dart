@@ -26,6 +26,42 @@ class WebSocketService {
   Stream<dynamic>? get stream => _broadcastStream;
   bool get isConnected => _isConnected;
 
+  /// Whether the server on this connection confirms each message it stores
+  /// ("message_sent"). Unknown until its hello frame arrives.
+  bool? _confirmsSends;
+  Completer<bool>? _hello;
+
+  /// Whether a message sent on this connection counts as sent only once the
+  /// server confirms it. Right after connecting this waits a moment for the
+  /// server's hello; an older server sends none and doesn't confirm, so its
+  /// messages count as sent when they are handed to the socket, as before.
+  Future<bool> confirmsSends() async {
+    final known = _confirmsSends;
+    if (known != null) return known;
+    final hello = _hello;
+    if (hello == null) return false;
+    return hello.future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () => _confirmsSends ??= false,
+    );
+  }
+
+  /// Reads the server's hello frame: what it does that older servers don't.
+  void noteHello(Map<String, dynamic> data) {
+    final features = data['features'];
+    final confirms = features is List && features.contains('message_sent');
+    _confirmsSends = confirms;
+    final hello = _hello;
+    if (hello != null && !hello.isCompleted) hello.complete(confirms);
+  }
+
+  void _forgetHello() {
+    _confirmsSends = null;
+    final hello = _hello;
+    if (hello != null && !hello.isCompleted) hello.complete(false);
+    _hello = null;
+  }
+
   Future<bool> connect(String token) async {
     if (_isConnected) return true;
     final proxy = ProxySettings.instance;
@@ -35,6 +71,8 @@ class WebSocketService {
       _watched = proxy;
     }
     final generation = proxy.generation.value;
+    _forgetHello();
+    _hello = Completer<bool>();
     try {
       final wsUrl = Uri.parse(
         "${Env.wsBaseUrl}?token=${Uri.encodeQueryComponent(token)}",
@@ -257,5 +295,6 @@ class WebSocketService {
     _isConnected = false;
     _channel = null;
     _broadcastStream = null;
+    _forgetHello();
   }
 }

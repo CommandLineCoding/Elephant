@@ -89,6 +89,7 @@ Future<void> main(List<String> args) async {
   final activeChatController = ActiveChatController()
     ..currentUserIdProvider = currentUserId
     ..onMessageEdited = inboxController.updatePreviewForEdit
+    ..onChatSent = inboxController.markInboxItemAsSent
     ..onMessageDeleted = (_) => inboxController.loadInbox();
 
   authState.confirmReplace = confirmReplacingPhone;

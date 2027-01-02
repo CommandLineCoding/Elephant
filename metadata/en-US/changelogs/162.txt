@@ -1,0 +1,3 @@
+- A message sent just as the connection drops is no longer lost: it stays queued until the server confirms it has it. Update your server to get this
+- After a contact reinstalls Elephant, your first message to them can be read again
+- The app no longer contacts the built-in server before you sign in or choose a server

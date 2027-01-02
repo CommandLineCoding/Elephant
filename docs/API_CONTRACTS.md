@@ -1482,7 +1482,8 @@ error: Unexpected server response: 401
 - The maximum inbound frame size is **4096 bytes**, except `call_offer`, `call_answer`, `call_ice` and `call_update`, which may be up to **64 KB**. A direct `chat` with `copies` may be up to 64 KB too. A frame over 64 KB closes the connection, and any other event over 4096 bytes is ignored.
 - Each user has one live connection. A new connection for the same user replaces the previous one in the hub.
 - Unknown `type` values (e.g. an application-level `ping`) and malformed JSON are ignored.
-- The server never echoes a sent event back to the sender.
+- The server never echoes a sent event back to the sender. It confirms a stored `chat` with [`message_sent`](#15-message-sent) instead.
+- The first frame on a new connection is [`hello`](#16-hello), listing what the server supports.
 
 ### Direct vs. group targeting
 
@@ -1607,7 +1608,7 @@ A `chat` that isn't stored or delivered for another reason (it couldn't be saved
 }
 ```
 
-A direct message has `receiver_id` instead of `group_id`. A message dropped because the receiver blocked you gets no reply.
+A direct message has `receiver_id` instead of `group_id`. A message dropped because the receiver blocked you is confirmed with [`message_sent`](#15-message-sent) like any other, so the sender can't tell.
 
 #### 2. Read Receipt
 
@@ -1870,6 +1871,28 @@ Sent to every connected device of an account when its list of [devices](#14-devi
 ```json
 {
   "type": "devices_changed"
+}
+```
+
+#### 15. Message Sent
+
+Sent to the sender once a `chat` is stored, before it is delivered. An app keeps a message queued, and sends it again after reconnecting, until this arrives; the server stores a `message_id` only once. A refused message gets an `error` instead (see [When a message is not accepted](#when-a-message-is-not-accepted)).
+
+```json
+{
+  "type": "message_sent",
+  "message_id": "cccccccc-cccc-cccc-cccc-cccccccccccc"
+}
+```
+
+#### 16. Hello
+
+The first frame on every connection. `features` lists what the server does beyond the basics; `"message_sent"` means stored messages are confirmed. An app that gets no `hello` is talking to an older server, which doesn't confirm messages.
+
+```json
+{
+  "type": "hello",
+  "features": ["message_sent"]
 }
 ```
 

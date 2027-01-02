@@ -56,7 +56,6 @@ import 'package:mobile/widgets/call_log_row.dart';
 import 'package:mobile/widgets/group_call_bar.dart';
 import 'package:mobile/pages/chat/delete_chat.dart';
 import 'package:mobile/pages/chat/chat_details_page.dart';
-import 'package:mobile/services/ws_service.dart';
 import 'package:mobile/themes/app_themes.dart';
 import 'package:mobile/widgets/chat_page_widgets.dart';
 import 'package:mobile/widgets/ui/components.dart';
@@ -289,7 +288,7 @@ class _ChatPageState extends State<ChatPage> {
       DateTime.now(),
       false,
       senderId: 'me',
-      syncStatus: WebSocketService().isConnected ? 'synced' : 'pending',
+      syncStatus: _chat.hasUnsent ? 'pending' : 'synced',
     );
     _scrollToBottom();
   }
