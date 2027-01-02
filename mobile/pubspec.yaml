@@ -43,7 +43,7 @@ dependencies:
   qr_flutter: ^4.1.0
   flutter_animate: ^4.5.2
   url_launcher: ^6.3.2
-  app_links: ^7.2.1
+  app_links: ^7.2.2
   sqflite_sqlcipher: ^3.4.0
   connectivity_plus: ^7.3.1
   uuid: ^4.6.0
